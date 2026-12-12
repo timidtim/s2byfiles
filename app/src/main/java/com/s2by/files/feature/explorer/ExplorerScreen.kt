@@ -106,6 +106,7 @@ import com.s2by.files.feature.explorer.components.MergeDialog
 import com.s2by.files.feature.explorer.components.PaneColumn
 import com.s2by.files.feature.explorer.components.TabChip
 import com.s2by.files.feature.explorer.components.TabStrip
+import com.s2by.files.ui.sideSwipe
 import com.s2by.files.feature.explorer.components.PasswordDialog
 import com.s2by.files.feature.explorer.components.SplitDialog
 import com.s2by.files.feature.explorer.components.TaskOverlay
@@ -431,7 +432,11 @@ fun ExplorerScreen(
                     },
                     onJumpTo = { dialog = Dialog.JumpTo(pane) },
                     onRefresh = { vm.setActive(pane); vm.refresh(pane) },
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.weight(1f).fillMaxWidth().sideSwipe { forward ->
+                        val ids = tabSet.tabs.map { it.id }
+                        val at = ids.indexOf(tabSet.activeId)
+                        ids.getOrNull(at + if (forward) 1 else -1)?.let { vm.switchTab(pane, it) }
+                    },
                     displayPath = if (RemoteUri.isRemote(state.path)) ui.displayPath(state.path) else null,
                     pane = pane,
                 )

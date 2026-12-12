@@ -378,7 +378,7 @@ fun AppShell(
             }
         },
     ) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().drawerEdgeOnly()) {
             Box(if (route != Route.Files) Modifier.clearAndSetSemantics { } else Modifier) {
                 if (showHome) HomeScreen(
                     rootPath = root,
