@@ -104,6 +104,8 @@ import com.s2by.files.feature.explorer.components.ItemActionSheet
 import com.s2by.files.feature.explorer.components.ItemActions
 import com.s2by.files.feature.explorer.components.MergeDialog
 import com.s2by.files.feature.explorer.components.PaneColumn
+import com.s2by.files.feature.explorer.components.TabChip
+import com.s2by.files.feature.explorer.components.TabStrip
 import com.s2by.files.feature.explorer.components.PasswordDialog
 import com.s2by.files.feature.explorer.components.SplitDialog
 import com.s2by.files.feature.explorer.components.TaskOverlay
@@ -402,6 +404,17 @@ fun ExplorerScreen(
                 val visible = remember(state.items, effSettings, ui.query) { visibleItems(state, effSettings, ui.query) }
                 val paneConfig = rememberFolderConfig(state.path)
                 FolderBackdrop(paneConfig, Modifier.weight(1f).fillMaxSize()) {
+                Column(Modifier.fillMaxSize()) {
+                val tabSet = ui.tabsOf(pane)
+                TabStrip(
+                    tabs = tabSet.tabs.map { t ->
+                        val active = t.id == tabSet.activeId
+                        TabChip(t.id, tabTitle(if (active) state.path else t.path, rootPath, ui), active)
+                    },
+                    onSelect = { vm.setActive(pane); vm.switchTab(pane, it) },
+                    onClose = { vm.closeTab(pane, it) },
+                    onNew = { vm.setActive(pane); vm.newTab(pane) },
+                )
                 PaneColumn(
                     state = state,
                     visible = visible,
@@ -418,10 +431,11 @@ fun ExplorerScreen(
                     },
                     onJumpTo = { dialog = Dialog.JumpTo(pane) },
                     onRefresh = { vm.setActive(pane); vm.refresh(pane) },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     displayPath = if (RemoteUri.isRemote(state.path)) ui.displayPath(state.path) else null,
                     pane = pane,
                 )
+                }
                 }
             }
         }
@@ -702,4 +716,10 @@ private fun FilterBar(query: String, onQuery: (String) -> Unit, onClose: () -> U
             )
         },
     )
+}
+
+private fun tabTitle(path: String, rootPath: String, ui: ExplorerUiState): String = when {
+    RemoteUri.isRemote(path) -> ui.displayPath(path).trimEnd('/').substringAfterLast('/').ifEmpty { "Remote" }
+    path == rootPath -> "Internal storage"
+    else -> java.io.File(path).name.ifEmpty { "/" }
 }

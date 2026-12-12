@@ -280,6 +280,7 @@ class ExplorerViewModel(
         history: HistoryOp = HistoryOp.VISIT,
         reveal: Collection<String> = emptyList(),
         fallbacks: List<String> = emptyList(),
+        restoreHistory: NavHistory? = null,
     ) {
         navJobs[pane]?.cancel()
         updatePane(pane) { it.copy(loading = true) }
@@ -311,7 +312,7 @@ class ExplorerViewModel(
                     selected = if (samePath) p.selected.filterTo(HashSet()) { s -> items.any { it.path == s } } else emptySet(),
                     direction = if (initial || refresh || samePath) NavDirection.NONE else dir,
                     cameFrom = if (!samePath && dir == NavDirection.BACK) childTowards(opened, p.path) else null,
-                    history = if (samePath) p.history else when (history) {
+                    history = restoreHistory ?: if (samePath) p.history else when (history) {
                         HistoryOp.VISIT -> p.history.visit(p.path, opened)
                         HistoryOp.BACK -> p.history.afterBack(p.path)
                         HistoryOp.FORWARD -> p.history.afterForward(p.path)
@@ -1079,7 +1080,57 @@ class ExplorerViewModel(
     }
 
     fun swapPanes() = _state.update {
-        it.copy(left = it.right.copy(direction = NavDirection.NONE), right = it.left.copy(direction = NavDirection.NONE), active = it.inactive)
+        val swapped = buildMap<Pane, PaneTabs> {
+            it.tabs[Pane.RIGHT]?.let { t -> put(Pane.LEFT, t) }
+            it.tabs[Pane.LEFT]?.let { t -> put(Pane.RIGHT, t) }
+        }
+        it.copy(
+            left = it.right.copy(direction = NavDirection.NONE),
+            right = it.left.copy(direction = NavDirection.NONE),
+            active = it.inactive,
+            tabs = swapped,
+        )
+    }
+
+    private var tabSeq = 1
+
+    private fun snapshotTabs(pane: Pane): PaneTabs {
+        val s = _state.value
+        val set = s.tabsOf(pane)
+        val p = s.pane(pane)
+        return set.copy(tabs = set.tabs.map { if (it.id == set.activeId) it.copy(path = p.path, history = p.history) else it })
+    }
+
+    private fun storeTabs(pane: Pane, set: PaneTabs) = _state.update { it.copy(tabs = it.tabs + (pane to set)) }
+
+    fun newTab(pane: Pane) {
+        val set = snapshotTabs(pane)
+        val p = _state.value.pane(pane)
+        val tab = PaneTab(tabSeq++, p.path, p.history)
+        storeTabs(pane, PaneTabs(set.tabs + tab, tab.id))
+    }
+
+    fun switchTab(pane: Pane, id: Int) {
+        val set = snapshotTabs(pane)
+        if (set.activeId == id) return
+        val target = set.tabs.firstOrNull { it.id == id } ?: return
+        storeTabs(pane, set.copy(activeId = id))
+        navigate(pane, target.path, history = HistoryOp.NONE, restoreHistory = target.history)
+    }
+
+    fun closeTab(pane: Pane, id: Int) {
+        val set = snapshotTabs(pane)
+        if (set.tabs.size <= 1) return
+        val index = set.tabs.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val rest = set.tabs.filterNot { it.id == id }
+        if (id != set.activeId) {
+            storeTabs(pane, set.copy(tabs = rest))
+            return
+        }
+        val next = rest[minOf(index, rest.lastIndex)]
+        storeTabs(pane, PaneTabs(rest, next.id))
+        navigate(pane, next.path, history = HistoryOp.NONE, restoreHistory = next.history)
     }
 
     fun consumeMessage() = _state.update { it.copy(message = null) }

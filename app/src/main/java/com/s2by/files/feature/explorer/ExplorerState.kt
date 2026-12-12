@@ -40,6 +40,11 @@ data class NavHistory(val back: List<String> = emptyList(), val forward: List<St
     }
 }
 
+/** One open tab of a pane. The active tab's path and history live in the pane itself and are copied here when you leave it. */
+data class PaneTab(val id: Int, val path: String, val history: NavHistory = NavHistory())
+
+data class PaneTabs(val tabs: List<PaneTab>, val activeId: Int)
+
 enum class HistoryOp { VISIT, BACK, FORWARD, NONE }
 
 data class PaneState(
@@ -127,7 +132,10 @@ data class ExplorerUiState(
     val storagePrompt: StoragePrompt? = null,
     val undo: MoveUndo? = null,
     val incoming: IncomingCopy? = null,
+    val tabs: Map<Pane, PaneTabs> = emptyMap(),
 ) {
+    fun tabsOf(p: Pane): PaneTabs = tabs[p] ?: PaneTabs(listOf(PaneTab(0, pane(p).path)), 0)
+
     fun isRemote(pane: Pane): Boolean = RemoteUri.isRemote(pane(pane).path)
 
     fun displayPath(path: String): String = when {
