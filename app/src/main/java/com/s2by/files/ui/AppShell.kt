@@ -389,6 +389,8 @@ fun AppShell(
                         vm.openPath(vm.state.value.active, path)
                         showHome = false
                     },
+                    onOpenFile = { actions.openFile(it) },
+                    onOpenTrash = { actions.push(Route.RecycleBin) },
                 ) else ExplorerScreen(
                     vm = vm,
                     onOpenFile = { openFile(it) },
