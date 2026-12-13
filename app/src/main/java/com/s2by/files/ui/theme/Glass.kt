@@ -13,7 +13,10 @@ import android.view.View
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.window.PopupProperties
@@ -454,9 +457,11 @@ fun Modifier.glassPane(
         delay(350)
         giveUp = true
     }
-    val pop by animateFloatAsState(if (snapshot != null || giveUp) 1f else 0f, tween(180, easing = FastOutSlowInEasing), label = "glassPop")
+    val pop by animateFloatAsState(if (kind == GlassKind.MENUS || snapshot != null || giveUp) 1f else 0f, tween(180, easing = FastOutSlowInEasing), label = "glassPop")
     // The system dims what is behind dialogs and sheets, but the pane sits in front of that dim, so repeat it over the copy.
     val dim = if (kind == GlassKind.MENUS) 0f else 0.32f
+    // Menus do not wait for the copy: they open at once on a mostly solid tint, which turns into the frosted glass when the copy arrives.
+    val reveal by animateFloatAsState(if (snapshot != null) 1f else 0f, tween(160), label = "glassReveal")
     val growPx = with(density) { grow.toPx() }
     return this
         .graphicsLayer {
@@ -488,11 +493,15 @@ fun Modifier.glassPane(
                             (s.windowOnScreen.y - origin.y).roundToInt(),
                         ),
                         dstSize = s.windowSize,
+                        alpha = if (kind == GlassKind.MENUS) reveal else 1f,
                         filterQuality = FilterQuality.Low,
                     )
                     if (dim > 0f) drawRect(Color.Black.copy(alpha = dim), size = area)
                 }
-                if (tint.isSpecified) drawRect(tint, size = area)
+                if (tint.isSpecified) {
+                    val tintAlpha = if (kind == GlassKind.MENUS) 0.92f + (tint.alpha - 0.92f) * reveal else tint.alpha
+                    drawRect(tint.copy(alpha = tintAlpha), size = area)
+                }
             }
             if (s != null || tint.isSpecified) {
                 if (root != null) {
@@ -667,7 +676,7 @@ fun Modifier.glassMenu(tint: Color = Color.Unspecified): Modifier =
 fun GlassDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val glass = LocalAppearance.current.blurOf(GlassKind.MENUS) > 0f
     if (!glass) {
-        DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, content = content)
+        DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest) { Column(Modifier.menuPop()) { content() } }
         return
     }
     if (!expanded) return
@@ -694,7 +703,7 @@ fun GlassDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: 
         Popup(popupPositionProvider = position, onDismissRequest = onDismissRequest, properties = PopupProperties(focusable = true)) {
             // The blur sits on this surface, so it always covers exactly the menu.
             Surface(
-                modifier = Modifier.sizeIn(minWidth = 112.dp, maxWidth = 280.dp).glassPane(MenuDefaults.shape, GlassKind.MENUS, tint = tint),
+                modifier = Modifier.menuPop().sizeIn(minWidth = 112.dp, maxWidth = 280.dp).glassPane(MenuDefaults.shape, GlassKind.MENUS, tint = tint),
                 shape = MenuDefaults.shape,
                 color = Color.Transparent,
             ) {
@@ -705,6 +714,29 @@ fun GlassDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: 
             }
         }
     }
+}
+
+/** A springy pop for a menu: it grows from the corner nearest the screen edge it opened from, with a little overshoot. */
+@Composable
+fun Modifier.menuPop(): Modifier {
+    val view = LocalView.current
+    val scale = remember { Animatable(0.7f) }
+    val fade = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)) }
+    LaunchedEffect(Unit) { fade.animateTo(1f, tween(90)) }
+    var pos by remember { mutableStateOf(Offset.Zero) }
+    return this
+        .onGloballyPositioned { pos = it.screenPosition(view) }
+        .graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+            alpha = fade.value
+            val screen = view.resources.displayMetrics
+            transformOrigin = TransformOrigin(
+                if (pos.x + size.width / 2f > screen.widthPixels / 2f) 1f else 0f,
+                if (pos.y + size.height / 2f > screen.heightPixels / 2f) 1f else 0f,
+            )
+        }
 }
 
 /** Top bar colors that follow the transparency setting. Unchanged Material defaults when transparency is off. */

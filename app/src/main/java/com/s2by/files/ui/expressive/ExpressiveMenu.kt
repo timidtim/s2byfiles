@@ -28,6 +28,7 @@ import com.s2by.files.ui.theme.GlassKind
 import com.s2by.files.ui.theme.LocalAppearance
 import com.s2by.files.ui.theme.blurOf
 import com.s2by.files.ui.theme.glassPane
+import com.s2by.files.ui.theme.menuPop
 
 class MenuEntry(
     val text: String,
@@ -48,7 +49,7 @@ fun ExpressiveMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<M
         val glass = LocalAppearance.current.blurOf(GlassKind.MENUS) > 0f
         val tint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)
         val groupColor = if (glass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.menuPop().verticalScroll(rememberScrollState())) {
             shown.forEachIndexed { gi, group ->
                 if (gi > 0) Spacer(Modifier.height(2.dp))
                 // One blur pane per group, shaped like the group, so the slab never spills outside the rounded corners.
