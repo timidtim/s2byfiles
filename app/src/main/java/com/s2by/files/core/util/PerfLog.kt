@@ -71,6 +71,7 @@ object PerfLog {
     private val recomps = ConcurrentHashMap<String, AtomicInteger>()
     private val strictSeen = ConcurrentHashMap<String, AtomicInteger>()
     private var header = ""
+    private var previousTail = ""
 
     @Volatile
     private var pongAt = SystemClock.uptimeMillis()
@@ -95,6 +96,7 @@ object PerfLog {
             f.renameTo(File(d, "perf.old.log"))
         }
         fileBytes = f.length()
+        previousTail = runCatching { f.readLines().takeLast(80).joinToString("\n") }.getOrDefault("")
         handler = Handler(HandlerThread("perf-log").also { it.start() }.looper)
         dir = d
         val rt = Runtime.getRuntime()
@@ -110,9 +112,37 @@ object PerfLog {
             "cpus=${rt.availableProcessors()} ram=${mi.totalMem shr 20}MB heapLimit=${rt.maxMemory() shr 20}MB memoryClass=${am?.memoryClass}MB lowRam=${am?.isLowRamDevice}\n" +
             "density=${context.resources.displayMetrics.density} screen=${context.resources.displayMetrics.widthPixels}x${context.resources.displayMetrics.heightPixels}"
         i("device", header.replace("\n", " | "))
+        logPreviousExit(context)
         installCrashHandler()
         (context.applicationContext as? Application)?.let { watchLifecycle(it) }
         if (detailed) startDetailed(context.applicationContext)
+    }
+
+    /** Asks Android how the previous run of the app ended: crash, native crash, killed for memory, ANR and so on. */
+    private fun logPreviousExit(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        runCatching {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            am.getHistoricalProcessExitReasons(context.packageName, 0, 3).forEach { e ->
+                val reason = when (e.reason) {
+                    android.app.ApplicationExitInfo.REASON_CRASH -> "CRASH (java)"
+                    android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
+                    android.app.ApplicationExitInfo.REASON_ANR -> "ANR"
+                    android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY (killed by system)"
+                    android.app.ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
+                    android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE_USAGE"
+                    android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "USER_REQUESTED (swiped away)"
+                    android.app.ApplicationExitInfo.REASON_USER_STOPPED -> "USER_STOPPED"
+                    android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "EXIT_SELF"
+                    else -> "reason=${e.reason}"
+                }
+                i("EXIT", "previous run ended: $reason status=${e.status} importance=${e.importance} pss=${e.pss}KB rss=${e.rss}KB at=${e.timestamp} desc=${e.description}")
+                if (e.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE || e.reason == android.app.ApplicationExitInfo.REASON_ANR) {
+                    val trace = runCatching { e.traceInputStream?.bufferedReader()?.use { it.readText() } }.getOrNull().orEmpty()
+                    if (trace.isNotBlank()) i("EXIT", "trace:\n" + trace.take(6000))
+                }
+            }
+        }
     }
 
     private fun installCrashHandler() {
@@ -232,6 +262,7 @@ object PerfLog {
     fun report(): String {
         val sb = StringBuilder(header).append("\n\n")
         sb.append("Now: ").append(memoryLine()).append("\n\n")
+        if (previousTail.isNotBlank()) sb.append("End of the previous run's log\n").append(previousTail).append("\n\n")
         sb.append("Slowest operations (by total time)\n")
         val rows = synchronized(lock) { stats.entries.map { it.key to it.value.copyOf() } }.sortedByDescending { it.second[1] }
         if (rows.isEmpty()) sb.append("  none yet\n")
