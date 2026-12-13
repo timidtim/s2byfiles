@@ -46,10 +46,9 @@ object HomeData {
     fun largest(context: Context, count: Int): List<HomeFile> = query(context, MediaStore.Files.FileColumns.SIZE, count)
 
     private fun query(context: Context, orderBy: String, count: Int): List<HomeFile> = runCatching {
-        val c = MediaStore.Files.FileColumns
-        val proj = arrayOf(c.DATA, c.DISPLAY_NAME, c.SIZE, c.DATE_MODIFIED, c.MIME_TYPE)
+        val proj = arrayOf(MediaStore.Files.FileColumns.DATA, MediaStore.Files.FileColumns.DISPLAY_NAME, MediaStore.Files.FileColumns.SIZE, MediaStore.Files.FileColumns.DATE_MODIFIED, MediaStore.Files.FileColumns.MIME_TYPE)
         // Folders have no size; hidden files and app data are noise on a dashboard.
-        val selection = "${c.SIZE} > 0 AND ${c.DATA} NOT LIKE '%/.%' AND ${c.DATA} NOT LIKE '%/Android/data/%' AND ${c.DATA} NOT LIKE '%/Android/obb/%'"
+        val selection = "${MediaStore.Files.FileColumns.SIZE} > 0 AND ${MediaStore.Files.FileColumns.DATA} NOT LIKE '%/.%' AND ${MediaStore.Files.FileColumns.DATA} NOT LIKE '%/Android/data/%' AND ${MediaStore.Files.FileColumns.DATA} NOT LIKE '%/Android/obb/%'"
         val out = ArrayList<HomeFile>()
         val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val args = Bundle().apply {
