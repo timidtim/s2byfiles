@@ -50,6 +50,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -123,9 +125,14 @@ fun HomeScreen(
     fun open(f: HomeFile) = onOpenFile(FileItem.of(File(f.path)))
 
     var list by remember { mutableStateOf<ListSpec?>(null) }
-    // Scan when Home is shown, and again after coming back from a list where files were removed.
-    LaunchedEffect(list == null) { if (list == null) ScanState.ensure(context, rootPath) }
+    val scope = rememberCoroutineScope()
     val scan = ScanState.result
+    // A category was tapped before any scan existed: scan now, then open it.
+    var wantCat by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(wantCat, scan) {
+        val c = wantCat
+        if (c != null && scan != null) { list = categorySpec(c, scan); wantCat = null }
+    }
 
     list?.let { spec ->
         BackHandler { list = null }
@@ -155,7 +162,10 @@ fun HomeScreen(
                 if (id in hidden) continue
                 when (id) {
                     "device" -> {
-                    item(key = "device") { DeviceCard(rootPath, onCategory = { list = categorySpec(it, ScanState.result) }) { onOpenFolder(rootPath) } }
+                    item(key = "device") { DeviceCard(rootPath, onCategory = { i ->
+                            val r = ScanState.result
+                            if (r != null) list = categorySpec(i, r) else { wantCat = i; scope.launch { ScanState.ensure(context, rootPath) } }
+                        }) { onOpenFolder(rootPath) } }
                     }
                     "quick" -> {
                     item(key = "quick1") {
@@ -216,7 +226,7 @@ fun HomeScreen(
                     }
                     }
                     "cleanup" -> {
-                        item(key = "cleanup") { CleanupCard(scan, ScanState.scanning) { list = it } }
+                        item(key = "cleanup") { CleanupCard(scan, ScanState.scanning, onScan = { scope.launch { ScanState.ensure(context, rootPath, force = true) } }) { list = it } }
                     }
                     "big" -> {
                     item(key = "big") {

@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
+import com.s2by.files.ui.AppSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
@@ -427,16 +428,13 @@ fun SettingsGroupScope.slider(
 ) = custom(title = title, icon = icon, tint = tint) {
     var live by remember(value) { mutableFloatStateOf(value) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Slider(
+        AppSlider(
             value = live,
             onValueChange = { live = it },
             onValueChangeFinished = { onChange(live) },
             valueRange = range,
             steps = steps,
             modifier = Modifier.weight(1f).testTag("setting-slider"),
-            colors = LocalExtraColors.current.slider.let { c ->
-                if (c == Color.Unspecified) SliderDefaults.colors() else SliderDefaults.colors(thumbColor = c, activeTrackColor = c)
-            },
         )
         Text(valueLabel(live), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 12.dp))
     }

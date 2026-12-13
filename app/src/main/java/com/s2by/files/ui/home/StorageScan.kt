@@ -5,7 +5,6 @@ import android.app.usage.StorageStatsManager
 import android.content.Context
 import android.os.Build
 import android.os.Process
-import android.os.SystemClock
 import android.os.storage.StorageManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,15 +43,14 @@ class ScanResult(
 object ScanState {
     var result by mutableStateOf<ScanResult?>(null)
     var scanning by mutableStateOf(false)
-    private var at = 0L
-    private var dirty = true
     private val lock = Mutex()
 
-    /** Make the next visit to Home scan again (after deleting files, say). */
-    fun invalidate() { dirty = true }
+    /** Forget the result (after files were deleted, or on request); the next scan starts from nothing. */
+    fun invalidate() { result = null }
 
-    suspend fun ensure(context: Context, root: String) {
-        if (result != null && !dirty && SystemClock.elapsedRealtime() - at < 10 * 60_000L) return
+    /** Run a full scan. Only when asked for: opening the Cleanup card, or a category list with no result yet. */
+    suspend fun ensure(context: Context, root: String, force: Boolean = false) {
+        if (result != null && !force) return
         if (!lock.tryLock()) return
         try {
             scanning = true
@@ -64,8 +62,6 @@ object ScanState {
                 null
             } ?: return
             result = r
-            at = SystemClock.elapsedRealtime()
-            dirty = false
             context.getSharedPreferences("home_scan", Context.MODE_PRIVATE).edit().putString("sizes", r.sizes.joinToString(",")).apply()
         } finally {
             scanning = false

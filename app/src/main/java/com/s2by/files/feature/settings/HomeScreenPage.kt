@@ -125,7 +125,7 @@ fun HomeScreenPage(back: () -> Unit) {
             ) {
                 context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
-            link("Rescan storage", summary = "Runs the next time Home opens", chevron = false) { ScanState.invalidate() }
+            link("Rescan storage", summary = "Clears the last scan; run it again from Cleanup", chevron = false) { ScanState.invalidate() }
         }
         SettingsGroup(title = "Card 1 · Device and storage") {
             switch("Show card", "device" !in HomeConfig.hidden, { HomeConfig.setShown(context, "device", it) })

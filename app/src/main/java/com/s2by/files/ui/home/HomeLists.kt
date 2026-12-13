@@ -266,14 +266,22 @@ private class CleanupRowData(val icon: ImageVector, val label: String, val detai
 
 /** Card: what could be cleared, from the last scan. */
 @Composable
-fun CleanupCard(r: ScanResult?, scanning: Boolean, onOpen: (ListSpec) -> Unit) {
+fun CleanupCard(r: ScanResult?, scanning: Boolean, onScan: () -> Unit, onOpen: (ListSpec) -> Unit) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     fun size(b: Long) = Formatter.formatShortFileSize(context, b)
     GlassCard(Modifier.fillMaxWidth(), radius = HomeConfig.radius("cleanup").dp, look = "cleanup") {
         CardTitle("Cleanup", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
         if (r == null) {
-            Empty(if (scanning) "Scanning your storage…" else "Open Home again to scan")
+            Text(
+                if (scanning) "Scanning your storage\u2026" else "Finds large files, old downloads, duplicates and empty folders.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+            )
+            Button(onClick = onScan, enabled = !scanning, modifier = Modifier.padding(start = 20.dp, bottom = 16.dp)) {
+                Text(if (scanning) "Scanning\u2026" else "Scan")
+            }
         } else {
             val potential = r.dupExtra + r.oldTotal
             Text(
@@ -303,6 +311,9 @@ fun CleanupCard(r: ScanResult?, scanning: Boolean, onOpen: (ListSpec) -> Unit) {
                         Text(row.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                         Text(row.detail, style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
                     }
+                }
+                TextButton(onClick = onScan, enabled = !scanning, modifier = Modifier.padding(start = 12.dp)) {
+                    Text(if (scanning) "Scanning\u2026" else "Scan again")
                 }
             }
         }

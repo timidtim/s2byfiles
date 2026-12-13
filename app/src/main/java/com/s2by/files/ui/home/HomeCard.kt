@@ -70,7 +70,11 @@ fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit)
     val used = (total - free).coerceAtLeast(0L)
     val scan = ScanState.result
     val cached = remember { ScanState.cached(context) }
-    val five = scan?.sizes ?: cached
+    // Without a finished scan, a quick estimate from the media index keeps the chart filled in at no cost.
+    val quick by produceState<StorageSplit?>(HomeData.last) {
+        if (cached == null && value == null) value = withContext(Dispatchers.IO) { HomeData.split(context) }
+    }
+    val five = scan?.sizes ?: cached ?: quick?.let { listOf(it.images, it.video, it.audio, it.docs, it.apps) }
     val colors = homeColors(cs, HomeConfig.palette, HomeConfig.catColors)
     val sizes = if (five == null) List(6) { 0L } else five + (used - five.sum()).coerceAtLeast(0L)
     val segs = sizes.mapIndexed { i, b -> Seg(b, colors[i]) }

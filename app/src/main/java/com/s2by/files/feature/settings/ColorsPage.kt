@@ -14,6 +14,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
+import com.s2by.files.ui.AppSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -373,11 +374,10 @@ private fun ColorPreview(scheme: ColorScheme, extra: ExtraColors, onPick: (Color
                         }
                     }
                     Tap(ColorPiece.SLIDER, onPick, Modifier.fillMaxWidth()) {
-                        Slider(
+                        AppSlider(
                             value = 0.6f,
                             onValueChange = {},
                             modifier = Modifier.fillMaxWidth(),
-                            colors = if (extra.slider == Color.Unspecified) SliderDefaults.colors() else SliderDefaults.colors(thumbColor = extra.slider, activeTrackColor = extra.slider),
                         )
                     }
                     Tap(ColorPiece.CHOICE, onPick, Modifier.fillMaxWidth()) {

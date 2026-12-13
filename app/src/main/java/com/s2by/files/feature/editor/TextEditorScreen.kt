@@ -60,6 +60,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import com.s2by.files.ui.AppSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -862,7 +863,7 @@ private fun TextSizeDialog(size: Float, onSize: (Float) -> Unit, onDismiss: () -
                     style = MaterialTheme.typography.titleMedium,
                     fontFamily = FontFamily.Monospace,
                 )
-                Slider(
+                AppSlider(
                     value = value,
                     onValueChange = { value = it },
                     onValueChangeFinished = { onSize(value) },

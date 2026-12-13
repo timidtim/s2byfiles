@@ -20,6 +20,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import com.s2by.files.ui.AppSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -292,6 +293,6 @@ private fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPoin
             Text(label, Modifier.weight(1f))
             Text("${(value * 100).roundToInt()}%")
         }
-        Slider(value = value, onValueChange = onChange, valueRange = range)
+        AppSlider(value = value, onValueChange = onChange, valueRange = range)
     }
 }
