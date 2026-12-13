@@ -90,7 +90,7 @@ object FileOperations {
         for (item in items) {
             currentCoroutineContext().ensureActive()
             emit(OpProgress.Running(item.name, done.toLong(), total.toLong(), done, total))
-            if (runCatching { FsUtil.deleteRecursively(access.file(item.path), access) }.getOrDefault(false)) done++
+            if (com.s2by.files.core.util.PerfLog.time("fileop", "delete ${item.name}") { runCatching { FsUtil.deleteRecursively(access.file(item.path), access) }.getOrDefault(false) }) done++
             else failed += item.name
         }
         emit(OpProgress.Finished(done, failed))
@@ -238,7 +238,9 @@ object FileOperations {
             val copied = FsUtil.copyTree(src, target, from, overwrite = true, to = to, keepTime = move || keepTime)
             return if (move) copied && FsUtil.deleteRecursively(src, from) else copied
         }
-        return if (move) FsUtil.move(src, target, from, to) else FsUtil.copyTree(src, target, from, overwrite = false, to = to, keepTime = keepTime)
+        return com.s2by.files.core.util.PerfLog.time("fileop", "${if (move) "move" else "copy"} ${src.name}") {
+            if (move) FsUtil.move(src, target, from, to) else FsUtil.copyTree(src, target, from, overwrite = false, to = to, keepTime = keepTime)
+        }
     }
 
     private suspend fun <T> io(block: suspend CoroutineScope.() -> T): T =

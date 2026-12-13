@@ -218,6 +218,7 @@ fun AppShell(
         com.s2by.files.ui.home.HomeConfig.load(app)
         mutableStateOf(com.s2by.files.ui.home.HomeConfig.startOnHome)
     }
+    LaunchedEffect(showHome) { com.s2by.files.core.util.PerfLog.i("nav", if (showHome) "Home" else "file browser") }
     fun clearToFiles() {
         showHome = false
         stack.clear()
@@ -340,6 +341,7 @@ fun AppShell(
                 drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
                 fun push(r: Route) {
+                    com.s2by.files.core.util.PerfLog.i("nav", "push $r")
                     scope.launch { drawerState.close() }
                     stack.push(r)
                 }

@@ -60,6 +60,7 @@ private class Seg(val bytes: Long, val color: Color)
 /** First home card: phone picture and details on the left, storage chart on the right. Set up in Settings, Home screen. */
 @Composable
 fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit) {
+    androidx.compose.runtime.SideEffect { com.s2by.files.core.util.PerfLog.recomposed("DeviceCard") }
     val context = LocalContext.current
     remember { HomeConfig.load(context) }
     val cs = MaterialTheme.colorScheme

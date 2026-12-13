@@ -677,8 +677,10 @@ fun AboutPage(onBack: () -> Unit) {
         }
         SettingsGroup(
             "Diagnostics",
-            footer = "Logs slow frames, startup steps and how long folders take to load. Open a folder and scroll until it stutters, then share the log.",
+            footer = "Logs slow frames, freezes of the main thread (with what caused them), startup, memory, crashes, folder loads, scans and file operations. Use the app until it stutters, then share the log.",
         ) {
+            link("Detailed logging", summary = if (PerfLog.detailed) "On: freeze watchdog, memory, disk access" else "Off: only frames, timings and crashes", icon = Icons.Rounded.Share, chevron = false) { PerfLog.setDetailed(context, !PerfLog.detailed) }
+            link("Copy summary", summary = "Slowest operations, recompositions, last lines", icon = Icons.Rounded.ContentCopy, chevron = false) { clipboard.setText(PerfLog.digestText()) }
             link("Share performance log", summary = PerfLog.summary(), icon = Icons.Rounded.Share, chevron = false) { PerfLog.share(context) }
             link("Copy recent log lines", summary = "Last 400 lines", icon = Icons.Rounded.ContentCopy, chevron = false) { clipboard.setText(PerfLog.copyText()) }
             link("Clear log", icon = Icons.Rounded.DeleteSweep, chevron = false) { PerfLog.clear() }

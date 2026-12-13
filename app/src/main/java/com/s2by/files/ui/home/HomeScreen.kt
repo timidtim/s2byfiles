@@ -109,6 +109,7 @@ fun HomeScreen(
     onOpenFile: (FileItem) -> Unit,
     onOpenTrash: () -> Unit,
 ) {
+    androidx.compose.runtime.SideEffect { com.s2by.files.core.util.PerfLog.recomposed("HomeScreen") }
     val context = LocalContext.current
     BackHandler(enabled = backEnabled) { (context as? Activity)?.finish() }
 
