@@ -86,7 +86,7 @@ fun DeviceCard(rootPath: String, onClick: () -> Unit) {
     val pct = if (total > 0L) (used * 100 / total).toInt() else 0
     val bars = HomeConfig.chart == "bar"
 
-    GlassCard(Modifier.fillMaxWidth(), onClick = onClick) {
+    GlassCard(Modifier.fillMaxWidth(), onClick = onClick, radius = HomeConfig.radius("device").dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 DeviceInfoColumn(Modifier.weight(1f).padding(end = 8.dp))

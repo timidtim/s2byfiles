@@ -72,6 +72,7 @@ fun HomeScreenPage(back: () -> Unit) {
     SettingsPageScaffold(title = "Home screen", onBack = back) {
         SettingsGroup(title = "Card 1 · Device and storage") {
             switch("Show card", "device" !in HomeConfig.hidden, { HomeConfig.setShown(context, "device", it) })
+            layoutOf(context, "device")
             custom(title = "Chart") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(HomeConfig.chart == "pie", { HomeConfig.chart = "pie"; HomeConfig.save(context) }, { Text("Pie") })
@@ -104,11 +105,15 @@ fun HomeScreenPage(back: () -> Unit) {
                     }) { Text("Phone icon") }
                 }
             }
-            switch("Model", HomeConfig.showModel, { HomeConfig.showModel = it; HomeConfig.save(context) })
-            switch("RAM", HomeConfig.showRam, { HomeConfig.showRam = it; HomeConfig.save(context) })
-            switch("CPU", HomeConfig.showCpu, { HomeConfig.showCpu = it; HomeConfig.save(context) })
-            switch("Android version", HomeConfig.showAndroid, { HomeConfig.showAndroid = it; HomeConfig.save(context) })
-            switch("ROM", HomeConfig.showRom, { HomeConfig.showRom = it; HomeConfig.save(context) })
+            custom(title = "Phone details") {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(HomeConfig.showModel, { HomeConfig.showModel = !HomeConfig.showModel; HomeConfig.save(context) }, { Text("Model") })
+                    FilterChip(HomeConfig.showRam, { HomeConfig.showRam = !HomeConfig.showRam; HomeConfig.save(context) }, { Text("RAM") })
+                    FilterChip(HomeConfig.showCpu, { HomeConfig.showCpu = !HomeConfig.showCpu; HomeConfig.save(context) }, { Text("CPU") })
+                    FilterChip(HomeConfig.showAndroid, { HomeConfig.showAndroid = !HomeConfig.showAndroid; HomeConfig.save(context) }, { Text("Android") })
+                    FilterChip(HomeConfig.showRom, { HomeConfig.showRom = !HomeConfig.showRom; HomeConfig.save(context) }, { Text("ROM") })
+                }
+            }
             custom(title = "Your own text") {
                 OutlinedTextField(
                     value = HomeConfig.customText,
@@ -119,15 +124,19 @@ fun HomeScreenPage(back: () -> Unit) {
         }
         SettingsGroup(title = "Card 2 · Quick folders") {
             switch("Show card", "quick" !in HomeConfig.hidden, { HomeConfig.setShown(context, "quick", it) })
+            layoutOf(context, "quick")
         }
         SettingsGroup(title = "Card 3 · Recent") {
             switch("Show card", "recent" !in HomeConfig.hidden, { HomeConfig.setShown(context, "recent", it) })
+            layoutOf(context, "recent")
         }
         SettingsGroup(title = "Card 4 · Favorites") {
             switch("Show card", "favorites" !in HomeConfig.hidden, { HomeConfig.setShown(context, "favorites", it) })
+            layoutOf(context, "favorites")
         }
         SettingsGroup(title = "Card 5 · Biggest files and trash") {
             switch("Show card", "big" !in HomeConfig.hidden, { HomeConfig.setShown(context, "big", it) })
+            layoutOf(context, "big")
         }
     }
 
@@ -154,4 +163,23 @@ private fun Dot(color: Color) {
             .background(color, CircleShape)
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), CircleShape),
     )
+}
+
+/** Corner radius and position in the stack, for one card. */
+private fun SettingsGroupScope.layoutOf(context: android.content.Context, id: String) {
+    slider(
+        title = "Corner radius",
+        value = HomeConfig.radius(id).toFloat(),
+        range = 0f..40f,
+        steps = 39,
+        valueLabel = { "${it.toInt()} dp" },
+        onChange = { HomeConfig.setRadius(context, id, it.toInt()) },
+    )
+    custom(title = "Position") {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("${HomeConfig.order.indexOf(id) + 1} of ${HomeConfig.order.size}", style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton({ HomeConfig.move(context, id, -1) }) { Text("Up") }
+            OutlinedButton({ HomeConfig.move(context, id, 1) }) { Text("Down") }
+        }
+    }
 }

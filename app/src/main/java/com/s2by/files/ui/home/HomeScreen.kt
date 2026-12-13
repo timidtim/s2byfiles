@@ -68,6 +68,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.s2by.files.core.bookmarks.BookmarkRepository
@@ -134,99 +135,114 @@ fun HomeScreen(
                     IconButton(onClick = onOpenSearch) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
                 }
             }
-            if ("device" !in hidden) item { DeviceCard(rootPath) { onOpenFolder(rootPath) } }
-            if ("quick" !in hidden) item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (q in QUICK_ACCESS.take(3)) Tile(q.label, q.icon, Modifier.weight(1f)) { onOpenFolder("$rootPath/${q.folder}") }
-                }
-            }
-            if ("quick" !in hidden) item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (q in QUICK_ACCESS.drop(3)) Tile(q.label, q.icon, Modifier.weight(1f)) { onOpenFolder("$rootPath/${q.folder}") }
-                }
-            }
-            if ("recent" !in hidden) item {
-                GlassCard(Modifier.fillMaxWidth()) {
-                    CardTitle("Recent", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 10.dp))
-                    val list = recent
-                    when {
-                        list == null -> Empty("")
-                        list.isEmpty() -> Empty("Nothing yet")
-                        else -> LazyRow(
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) { items(list, key = { it.path }) { RecentTile(it) { open(it) } } }
+            for (id in HomeConfig.order) {
+                if (id in hidden) continue
+                when (id) {
+                    "device" -> {
+                    item(key = "device") { DeviceCard(rootPath) { onOpenFolder(rootPath) } }
                     }
-                }
-            }
-            if ("favorites" !in hidden) item {
-                GlassCard(Modifier.fillMaxWidth()) {
-                    CardTitle("Favorites", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 10.dp))
-                    if (bookmarks.isEmpty()) {
-                        Empty("Bookmark a folder to pin it here")
-                    } else {
-                        LazyRow(
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(bookmarks, key = { it.path }) { b ->
-                                Row(
-                                    Modifier
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-                                        .clickable { onOpenFolder(b.path) }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                                    Text(b.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                                }
+                    "quick" -> {
+                    item(key = "quick1") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for (q in QUICK_ACCESS.take(3)) Tile(q.label, q.icon, Modifier.weight(1f)) { onOpenFolder("$rootPath/${q.folder}") }
+                        }
+                    }
+                    item(key = "quick2") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for (q in QUICK_ACCESS.drop(3)) Tile(q.label, q.icon, Modifier.weight(1f)) { onOpenFolder("$rootPath/${q.folder}") }
+                        }
+                    }
+                    }
+                    "recent" -> {
+                    item(key = "recent") {
+                        GlassCard(Modifier.fillMaxWidth(), radius = HomeConfig.radius("recent").dp) {
+                            CardTitle("Recent", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 10.dp))
+                            val list = recent
+                            when {
+                                list == null -> Empty("")
+                                list.isEmpty() -> Empty("Nothing yet")
+                                else -> LazyRow(
+                                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) { items(list, key = { it.path }) { RecentTile(it) { open(it) } } }
                             }
                         }
                     }
-                }
-            }
-            if ("big" !in hidden) item {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    GlassCard(Modifier.weight(1.45f).fillMaxHeight()) {
-                        CardTitle("Biggest files", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp))
-                        val list = largest
-                        when {
-                            list == null -> Empty("")
-                            list.isEmpty() -> Empty("Nothing yet")
-                            else -> Column(Modifier.padding(bottom = 8.dp)) {
-                                for (f in list) {
-                                    Row(
-                                        Modifier.fillMaxWidth().clickable { open(f) }.padding(horizontal = 20.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(f.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                        Text(
-                                            Formatter.formatShortFileSize(context, f.size),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(start = 8.dp),
-                                        )
+                    }
+                    "favorites" -> {
+                    item(key = "favorites") {
+                        GlassCard(Modifier.fillMaxWidth(), radius = HomeConfig.radius("favorites").dp) {
+                            CardTitle("Favorites", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 10.dp))
+                            if (bookmarks.isEmpty()) {
+                                Empty("Bookmark a folder to pin it here")
+                            } else {
+                                LazyRow(
+                                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    items(bookmarks, key = { it.path }) { b ->
+                                        Row(
+                                            Modifier
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                                .clickable { onOpenFolder(b.path) }
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                            Text(b.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                    GlassCard(Modifier.weight(1f).fillMaxHeight(), onClick = onOpenTrash) {
-                        Column(
-                            Modifier.fillMaxSize().padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-                            Text("Trash", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-                            Text(
-                                trashSize?.let { Formatter.formatShortFileSize(context, it) } ?: "",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                    }
+                    "big" -> {
+                    item(key = "big") {
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            GlassCard(Modifier.weight(1.45f).fillMaxHeight(), radius = HomeConfig.radius("big").dp) {
+                                CardTitle("Biggest files", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp))
+                                val list = largest
+                                when {
+                                    list == null -> Empty("")
+                                    list.isEmpty() -> Empty("Nothing yet")
+                                    else -> Column(Modifier.padding(bottom = 8.dp)) {
+                                        for (f in list) {
+                                            Row(
+                                                Modifier.fillMaxWidth().clickable { open(f) }.padding(horizontal = 20.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(f.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                                Text(
+                                                    Formatter.formatShortFileSize(context, f.size),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.padding(start = 8.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            GlassCard(Modifier.weight(1f).fillMaxHeight(), onClick = onOpenTrash, radius = HomeConfig.radius("big").dp) {
+                                Column(
+                                    Modifier.fillMaxSize().padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+                                    Text("Trash", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                                    Text(
+                                        trashSize?.let { Formatter.formatShortFileSize(context, it) } ?: "",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
+                    }
                     }
                 }
             }
@@ -236,8 +252,8 @@ fun HomeScreen(
 
 /** A card that shows the app background blurred behind it, following the bar blur slider. */
 @Composable
-internal fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(28.dp)
+internal fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, radius: Dp = DEFAULT_RADIUS.dp, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(radius)
     val glass = modifier.glassBlur(shape, GlassKind.BARS)
     val color = MaterialTheme.colorScheme.surfaceContainerHigh
     if (onClick != null) {
@@ -282,7 +298,7 @@ private fun RecentTile(file: HomeFile, onClick: () -> Unit) {
 
 @Composable
 private fun Tile(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    GlassCard(modifier, onClick = onClick) {
+    GlassCard(modifier, onClick = onClick, radius = HomeConfig.radius("quick").dp) {
         Column(
             Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

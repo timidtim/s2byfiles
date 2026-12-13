@@ -27,6 +27,25 @@ object HomeConfig {
     var catColors by mutableStateOf(List(6) { 0 })
     /** Cards switched off in Settings, by id: device, quick, recent, favorites, big. */
     var hidden by mutableStateOf(emptySet<String>())
+    /** Top-to-bottom order of the cards on the home screen. */
+    var order by mutableStateOf(HOME_CARD_IDS)
+    /** Corner radius in dp per card id; a card without an entry uses [DEFAULT_RADIUS]. */
+    var radii by mutableStateOf(emptyMap<String, Int>())
+
+    fun radius(id: String): Int = radii[id] ?: DEFAULT_RADIUS
+
+    fun setRadius(c: Context, id: String, dp: Int) {
+        radii = radii + (id to dp)
+        save(c)
+    }
+
+    fun move(c: Context, id: String, by: Int) {
+        val from = order.indexOf(id)
+        val to = from + by
+        if (from < 0 || to !in order.indices) return
+        order = order.toMutableList().apply { add(to, removeAt(from)) }
+        save(c)
+    }
     /** Colour of the unfilled track. 0 = automatic. */
     var trackColor by mutableStateOf(0)
     var icon by mutableStateOf("")
@@ -47,6 +66,12 @@ object HomeConfig {
         palette = p.getInt("palette", 0)
         catColors = p.getString("catColors", "").orEmpty().split(",").map { it.toIntOrNull() ?: 0 }.let { l -> List(6) { l.getOrElse(it) { 0 } } }
         hidden = p.getStringSet("hidden", emptySet()).orEmpty().toSet()
+        val savedOrder = p.getString("order", "").orEmpty().split(",").filter { it in HOME_CARD_IDS }.distinct()
+        order = savedOrder + HOME_CARD_IDS.filter { it !in savedOrder }
+        radii = p.getString("radii", "").orEmpty().split(",").mapNotNull { e ->
+            val (k, v) = e.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
+            v.toIntOrNull()?.let { k to it }
+        }.toMap()
         trackColor = p.getInt("trackColor", 0)
         icon = p.getString("icon", "").orEmpty()
         showModel = p.getBoolean("showModel", true)
@@ -66,7 +91,7 @@ object HomeConfig {
     fun save(c: Context) {
         prefs(c).edit()
             .putString("chart", chart).putInt("palette", palette)
-            .putString("catColors", catColors.joinToString(",")).putStringSet("hidden", hidden).putInt("trackColor", trackColor)
+            .putString("catColors", catColors.joinToString(",")).putStringSet("hidden", hidden).putString("order", order.joinToString(",")).putString("radii", radii.entries.joinToString(",") { "${it.key}:${it.value}" }).putInt("trackColor", trackColor)
             .putString("icon", icon)
             .putBoolean("showModel", showModel).putBoolean("showRam", showRam).putBoolean("showCpu", showCpu)
             .putBoolean("showAndroid", showAndroid).putBoolean("showRom", showRom)
@@ -74,6 +99,11 @@ object HomeConfig {
             .apply()
     }
 }
+
+const val DEFAULT_RADIUS = 28
+
+/** Card ids in their default order. */
+val HOME_CARD_IDS = listOf("device", "quick", "recent", "favorites", "big")
 
 class HomeCat(val label: String, val icon: ImageVector)
 
