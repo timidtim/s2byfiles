@@ -56,7 +56,7 @@ fun Modifier.sideSwipe(edge: Dp = DRAWER_EDGE, onSwipe: (forward: Boolean) -> Un
                 dx += over
             } ?: return@awaitEachGesture
             horizontalDrag(drag.id) { change ->
-                val delta = change.positionChange()
+                val delta = change.position - change.previousPosition
                 dx += delta.x
                 dy += delta.y
                 change.consume()
