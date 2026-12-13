@@ -55,12 +55,13 @@ object ScanState {
         try {
             scanning = true
             val r = try {
-                withContext(Dispatchers.IO) { StorageScan.run(context, root) }
+                withContext(Dispatchers.IO) { com.s2by.files.core.util.PerfLog.time("scan", "storage scan") { StorageScan.run(context, root) } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 null
             } ?: return
+            com.s2by.files.core.util.PerfLog.i("scan", "done: total=${r.sizes.sum() shr 20}MB")
             result = r
             context.getSharedPreferences("home_scan", Context.MODE_PRIVATE).edit().putString("sizes", r.sizes.joinToString(",")).apply()
         } finally {
