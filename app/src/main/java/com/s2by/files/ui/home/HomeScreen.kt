@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -301,41 +304,54 @@ private fun StorageCard(rootPath: String, onClick: () -> Unit) {
     val track = cs.onSurface.copy(alpha = 0.12f)
 
     GlassCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val stroke = 16.dp.toPx()
-                    val d = size.minDimension - stroke
-                    val topLeft = Offset(stroke / 2, stroke / 2)
-                    val arc = Size(d, d)
-                    drawArc(track, 0f, 360f, false, topLeft, arc, style = Stroke(stroke))
-                    if (total > 0L) {
-                        var start = -90f
-                        for (seg in segs) {
-                            val sweep = 360f * seg.bytes.toFloat() / total.toFloat() * grow
-                            if (sweep > 1f) drawArc(seg.color, start, sweep - 1.5f, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Butt))
-                            start += sweep
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val stroke = 16.dp.toPx()
+                        val d = size.minDimension - stroke
+                        val topLeft = Offset(stroke / 2, stroke / 2)
+                        val arc = Size(d, d)
+                        drawArc(track, 0f, 360f, false, topLeft, arc, style = Stroke(stroke))
+                        if (total > 0L) {
+                            var start = -90f
+                            for (seg in segs) {
+                                val sweep = 360f * seg.bytes.toFloat() / total.toFloat() * grow
+                                if (sweep > 1f) drawArc(seg.color, start, sweep - 1.5f, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Butt))
+                                start += sweep
+                            }
+                        }
+                    }
+                    val pct = if (total > 0L) (used * 100 / total).toInt() else 0
+                    Text("$pct%", style = MaterialTheme.typography.titleLarge)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for ((label, size) in listOf("Free" to free, "Used" to used, "Total" to total)) {
+                        Column {
+                            Text(label, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                            Text(Formatter.formatShortFileSize(context, size), style = MaterialTheme.typography.titleMedium)
                         }
                     }
                 }
-                val pct = if (total > 0L) (used * 100 / total).toInt() else 0
-                Text("$pct%", style = MaterialTheme.typography.titleLarge)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    "${Formatter.formatShortFileSize(context, used)} of ${Formatter.formatShortFileSize(context, total)}",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    "${Formatter.formatShortFileSize(context, free)} free",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 6.dp),
-                )
+            // Horizontal bar: the same split as the pie, laid out in one line, free space as the empty track.
+            Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(track)) {
                 for (seg in segs) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    val w = if (total > 0L) seg.bytes.toFloat() / total.toFloat() * grow else 0f
+                    if (w > 0.001f) Box(Modifier.weight(w).fillMaxHeight().background(seg.color))
+                }
+                val rest = 1f - segs.sumOf { (if (total > 0L) it.bytes.toDouble() / total else 0.0) }.toFloat() * grow
+                if (rest > 0.001f) Spacer(Modifier.weight(rest))
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (seg in segs) {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(12.dp)).background(seg.color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(seg.color))
-                        Text(seg.label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp).weight(1f))
+                        Text(seg.label, style = MaterialTheme.typography.labelMedium)
                         Text(Formatter.formatShortFileSize(context, seg.bytes), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
                     }
                 }
