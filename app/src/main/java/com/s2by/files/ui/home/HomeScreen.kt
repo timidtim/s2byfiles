@@ -111,6 +111,9 @@ fun HomeScreen(
     }
     val bookmarks by remember { BookmarkRepository(context).bookmarks }.collectAsState(initial = emptyList())
 
+    remember { HomeConfig.load(context) }
+    val hidden = HomeConfig.hidden
+
     fun open(f: HomeFile) = onOpenFile(FileItem.of(File(f.path)))
 
     // Transparent so the app's custom background shows through and the glass cards have something to blur.
@@ -131,18 +134,18 @@ fun HomeScreen(
                     IconButton(onClick = onOpenSearch) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
                 }
             }
-            item { DeviceCard(rootPath) { onOpenFolder(rootPath) } }
-            item {
+            if ("device" !in hidden) item { DeviceCard(rootPath) { onOpenFolder(rootPath) } }
+            if ("quick" !in hidden) item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (q in QUICK_ACCESS.take(3)) Tile(q.label, q.icon, Modifier.weight(1f)) { onOpenFolder("$rootPath/${q.folder}") }
                 }
             }
-            item {
+            if ("quick" !in hidden) item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (q in QUICK_ACCESS.drop(3)) Tile(q.label, q.icon, Modifier.weight(1f)) { onOpenFolder("$rootPath/${q.folder}") }
                 }
             }
-            item {
+            if ("recent" !in hidden) item {
                 GlassCard(Modifier.fillMaxWidth()) {
                     CardTitle("Recent", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 10.dp))
                     val list = recent
@@ -156,7 +159,7 @@ fun HomeScreen(
                     }
                 }
             }
-            item {
+            if ("favorites" !in hidden) item {
                 GlassCard(Modifier.fillMaxWidth()) {
                     CardTitle("Favorites", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 10.dp))
                     if (bookmarks.isEmpty()) {
@@ -184,7 +187,7 @@ fun HomeScreen(
                     }
                 }
             }
-            item {
+            if ("big" !in hidden) item {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     GlassCard(Modifier.weight(1.45f).fillMaxHeight()) {
                         CardTitle("Biggest files", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp))

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.TouchApp
@@ -88,6 +89,7 @@ class SettingsActions(private val scope: CoroutineScope, val repo: SettingsRepos
 enum class SettingsPage(@StringRes val title: Int, val icon: ImageVector, val tint: Tint) {
     LANGUAGE(R.string.language_title, Icons.Rounded.Translate, Tint.SECONDARY),
     APPEARANCE(R.string.settings_page_appearance, Icons.Rounded.Palette, Tint.PRIMARY),
+    HOME_SCREEN(R.string.settings_page_home, Icons.Rounded.Dashboard, Tint.PRIMARY),
     FILE_LIST(R.string.settings_page_file_list, Icons.AutoMirrored.Rounded.ViewList, Tint.SECONDARY),
     TOOLBAR(R.string.settings_page_toolbar, Icons.Rounded.DashboardCustomize, Tint.TERTIARY),
     BEHAVIOR(R.string.settings_page_behavior, Icons.Rounded.TouchApp, Tint.TERTIARY),
@@ -106,7 +108,7 @@ data class SettingEntry(@StringRes val title: Int, val page: SettingsPage, @Stri
 
 object SettingsIndex {
     val home = listOf(
-        R.string.settings_home_look to listOf(SettingsPage.LANGUAGE, SettingsPage.APPEARANCE, SettingsPage.FILE_LIST, SettingsPage.TOOLBAR),
+        R.string.settings_home_look to listOf(SettingsPage.LANGUAGE, SettingsPage.APPEARANCE, SettingsPage.HOME_SCREEN, SettingsPage.FILE_LIST, SettingsPage.TOOLBAR),
         R.string.settings_home_files to listOf(SettingsPage.BEHAVIOR, SettingsPage.OPERATIONS, SettingsPage.OPENING, SettingsPage.EDITOR, SettingsPage.READER, SettingsPage.APPS),
         R.string.settings_home_system to listOf(SettingsPage.ACCESS, SettingsPage.SECURITY, SettingsPage.BACKUP, SettingsPage.ABOUT),
     )
@@ -224,6 +226,7 @@ fun SettingsScreen(
             null -> SettingsHome(settings, rootState, onOpen = { page = it }, onBack = onBack)
             SettingsPage.LANGUAGE -> LanguagePage(settings, act, back)
             SettingsPage.APPEARANCE -> AppearancePage(settings, act, back)
+            SettingsPage.HOME_SCREEN -> HomeScreenPage(back)
             SettingsPage.FILE_LIST -> FileListPage(settings, act, back)
             SettingsPage.TOOLBAR -> ToolbarPage(settings, act, back, startTab)
             SettingsPage.BEHAVIOR -> BehaviorPage(settings, act, activeFolder, back)
@@ -249,6 +252,7 @@ private fun summary(page: SettingsPage, s: StrataSettings, rootState: RootState)
         if (s.appearance.wallpaperColors) tr(R.string.settings_wallpaper_colors) else ThemeSeeds.named(s.appearance.seed)?.let { tr(it) } ?: tr(R.string.settings_custom_color),
         tr(R.string.settings_summary_text_scale, (s.appearance.textScale * 100).roundToInt()),
     ).joinToString(separator())
+    SettingsPage.HOME_SCREEN -> "Cards, colours, device info"
     SettingsPage.FILE_LIST -> listOf(
         tr(s.list.viewMode.label),
         tr(s.uiDensity.label),

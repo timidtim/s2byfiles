@@ -6,15 +6,27 @@ import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import kotlin.math.ceil
 
 /** Settings of the first home card (device info + storage chart). Kept in plain preferences; read and written from the UI thread. */
 object HomeConfig {
     var chart by mutableStateOf("pie")
     var palette by mutableStateOf(0)
-    /** One colour for the whole used part. 0 = use the palette. */
-    var usedColor by mutableStateOf(0)
+    /** Own colour per category (same order as [HOME_CATS]). 0 = use the palette. */
+    var catColors by mutableStateOf(List(6) { 0 })
+    /** Cards switched off in Settings, by id: device, quick, recent, favorites, big. */
+    var hidden by mutableStateOf(emptySet<String>())
     /** Colour of the unfilled track. 0 = automatic. */
     var trackColor by mutableStateOf(0)
     var icon by mutableStateOf("")
@@ -33,7 +45,8 @@ object HomeConfig {
         val p = prefs(c)
         chart = p.getString("chart", "pie") ?: "pie"
         palette = p.getInt("palette", 0)
-        usedColor = p.getInt("usedColor", 0)
+        catColors = p.getString("catColors", "").orEmpty().split(",").map { it.toIntOrNull() ?: 0 }.let { l -> List(6) { l.getOrElse(it) { 0 } } }
+        hidden = p.getStringSet("hidden", emptySet()).orEmpty().toSet()
         trackColor = p.getInt("trackColor", 0)
         icon = p.getString("icon", "").orEmpty()
         showModel = p.getBoolean("showModel", true)
@@ -45,16 +58,40 @@ object HomeConfig {
         loaded = true
     }
 
+    fun setShown(c: Context, id: String, shown: Boolean) {
+        hidden = if (shown) hidden - id else hidden + id
+        save(c)
+    }
+
     fun save(c: Context) {
         prefs(c).edit()
             .putString("chart", chart).putInt("palette", palette)
-            .putInt("usedColor", usedColor).putInt("trackColor", trackColor)
+            .putString("catColors", catColors.joinToString(",")).putStringSet("hidden", hidden).putInt("trackColor", trackColor)
             .putString("icon", icon)
             .putBoolean("showModel", showModel).putBoolean("showRam", showRam).putBoolean("showCpu", showCpu)
             .putBoolean("showAndroid", showAndroid).putBoolean("showRom", showRom)
             .putString("customText", customText)
             .apply()
     }
+}
+
+class HomeCat(val label: String, val icon: ImageVector)
+
+val HOME_CATS = listOf(
+    HomeCat("Images", Icons.Rounded.Image),
+    HomeCat("Video", Icons.Rounded.Movie),
+    HomeCat("Audio", Icons.Rounded.MusicNote),
+    HomeCat("Docs", Icons.Rounded.Description),
+    HomeCat("Apps", Icons.Rounded.Android),
+    HomeCat("Other", Icons.Rounded.MoreHoriz),
+)
+
+/** The six category colours now in use: the palette, with the user's own colours on top. */
+fun homeColors(cs: ColorScheme, palette: Int, own: List<Int>): List<Color> {
+    val base = HOME_PALETTES.getOrNull(palette)?.second ?: listOf(
+        cs.primary, cs.tertiary, cs.secondary, lerp(cs.primary, cs.tertiary, 0.5f), lerp(cs.secondary, cs.tertiary, 0.5f), cs.onSurfaceVariant.copy(alpha = 0.55f),
+    )
+    return base.mapIndexed { i, c -> own.getOrElse(i) { 0 }.let { if (it != 0) Color(it) else c } }
 }
 
 /** Ring and bar colours: six colours for Images, Video, Audio, Docs, Apps, Other. A null list means "use the app theme". */
@@ -66,8 +103,6 @@ val HOME_PALETTES: List<Pair<String, List<Color>?>> = listOf(
     "Candy" to listOf(0xFFEC407A, 0xFFAB47BC, 0xFF7E57C2, 0xFFFF7043, 0xFF29B6F6, 0xFF90A4AE).map { Color(it) },
     "Mono" to listOf(0xFFFFFFFF, 0xFFCFD8DC, 0xFFB0BEC5, 0xFF90A4AE, 0xFF78909C, 0xFF546E7A).map { Color(it) },
 )
-
-val HOME_SWATCHES = listOf(0xFF42A5F5, 0xFF26C6DA, 0xFF66BB6A, 0xFFFFCA28, 0xFFFFA726, 0xFFEF5350, 0xFFEC407A, 0xFFAB47BC, 0xFFFFFFFF, 0xFF90A4AE, 0xFF263238, 0xFF000000).map { it.toInt() }
 
 /** Facts about this phone, as label/value pairs. */
 object DeviceInfo {
