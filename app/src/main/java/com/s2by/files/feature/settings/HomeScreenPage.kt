@@ -4,6 +4,23 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -138,6 +155,9 @@ fun HomeScreenPage(back: () -> Unit) {
             switch("Show card", "big" !in HomeConfig.hidden, { HomeConfig.setShown(context, "big", it) })
             layoutOf(context, "big")
         }
+        SettingsGroup(title = "Order") {
+            custom { CardOrderEditor(context) }
+        }
     }
 
     picking?.let { which ->
@@ -175,11 +195,69 @@ private fun SettingsGroupScope.layoutOf(context: android.content.Context, id: St
         valueLabel = { "${it.toInt()} dp" },
         onChange = { HomeConfig.setRadius(context, id, it.toInt()) },
     )
-    custom(title = "Position") {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("${HomeConfig.order.indexOf(id) + 1} of ${HomeConfig.order.size}", style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton({ HomeConfig.move(context, id, -1) }) { Text("Up") }
-            OutlinedButton({ HomeConfig.move(context, id, 1) }) { Text("Down") }
+}
+
+private val CARD_NAMES = mapOf(
+    "device" to "Device and storage",
+    "quick" to "Quick folders",
+    "recent" to "Recent",
+    "favorites" to "Favorites",
+    "big" to "Biggest files and trash",
+)
+
+/** Tiles in home-screen order. Hold the handle and drag a tile up or down; the others slide out of the way. */
+@Composable
+private fun CardOrderEditor(context: android.content.Context) {
+    val density = LocalDensity.current
+    val itemH = 52.dp
+    val gap = 8.dp
+    val stepPx = with(density) { (itemH + gap).toPx() }
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    val cs = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().height((itemH + gap) * HomeConfig.order.size - gap)) {
+        for (id in HomeConfig.order) key(id) {
+            val index = HomeConfig.order.indexOf(id)
+            val active = dragging == id
+            val slot by animateFloatAsState(index * stepPx, label = "slot")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(itemH)
+                    .zIndex(if (active) 1f else 0f)
+                    .graphicsLayer {
+                        translationY = if (active) index * stepPx + dragY else slot
+                        if (active) { scaleX = 1.02f; scaleY = 1.02f }
+                    }
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (active) cs.primaryContainer else cs.surfaceContainerHighest),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(itemH)
+                        .pointerInput(id) {
+                            detectDragGestures(
+                                onDragStart = { dragging = id; dragY = 0f },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    dragY += amount.y
+                                    val cur = HomeConfig.order.indexOf(id)
+                                    val target = (cur + (dragY / stepPx).roundToInt()).coerceIn(0, HomeConfig.order.size - 1)
+                                    if (target != cur) {
+                                        HomeConfig.move(context, id, target - cur)
+                                        dragY -= (target - cur) * stepPx
+                                    }
+                                },
+                                onDragEnd = { dragging = null; dragY = 0f },
+                                onDragCancel = { dragging = null; dragY = 0f },
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.DragHandle, contentDescription = "Drag to move", tint = cs.onSurfaceVariant) }
+                Text(CARD_NAMES[id].orEmpty(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                if (id in HomeConfig.hidden) Text("Hidden", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(end = 16.dp))
+            }
         }
     }
 }
