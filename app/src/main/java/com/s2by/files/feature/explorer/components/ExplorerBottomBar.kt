@@ -37,6 +37,7 @@ import com.s2by.files.ui.theme.LocalAppearance
 import com.s2by.files.ui.theme.barAlpha
 import com.s2by.files.ui.theme.GlassKind
 import com.s2by.files.ui.theme.glassBlur
+import com.s2by.files.ui.theme.prewarmMenuBlur
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -178,8 +179,8 @@ fun ExplorerBottomBar(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BarButton(icon: ImageVector, description: String, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
+private fun BarButton(icon: ImageVector, description: String, enabled: Boolean = true, prewarm: Boolean = false, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, shapes = IconButtonDefaults.shapes(), modifier = if (prewarm) Modifier.prewarmMenuBlur() else Modifier) {
         Icon(icon, contentDescription = description)
     }
 }
@@ -268,7 +269,7 @@ private fun BrowseActions(
             }
         }
         Box {
-            BarButton(Icons.Rounded.MoreVert, stringResource(R.string.common_more)) { more = true }
+            BarButton(Icons.Rounded.MoreVert, stringResource(R.string.common_more), prewarm = true) { more = true }
             val entries = buildList {
                 for (action in browse.zones[1]) {
                     if (!action.available(context)) continue
@@ -359,7 +360,7 @@ private fun SelectionActions(
             }
         }
         Box {
-            BarButton(Icons.Rounded.MoreVert, stringResource(R.string.explorer_more_actions)) { more = true }
+            BarButton(Icons.Rounded.MoreVert, stringResource(R.string.explorer_more_actions), prewarm = true) { more = true }
             val entries = selection.zones[1].filter { it.available(context) }.map { action ->
                 MenuEntry(action.text(dual, activeIsLeft), action.icon) { more = false; action.run(a, dual) }
             }

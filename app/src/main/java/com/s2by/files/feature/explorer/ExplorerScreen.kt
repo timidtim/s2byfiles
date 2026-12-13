@@ -43,6 +43,7 @@ import com.s2by.files.ui.theme.FolderBackdrop
 import com.s2by.files.ui.theme.LocalAppearance
 import com.s2by.files.ui.theme.barAlpha
 import com.s2by.files.ui.theme.glassBlur
+import com.s2by.files.ui.theme.prewarmMenuBlur
 import com.s2by.files.ui.theme.GlassDropdownMenu
 import com.s2by.files.ui.theme.rememberFolderConfig
 import androidx.compose.runtime.Composable
@@ -290,7 +291,7 @@ fun ExplorerScreen(
                         }
                         IconButton(onClick = { showFolderSettings = true }) { Icon(Icons.Rounded.SortByAlpha, contentDescription = stringResource(R.string.common_sort)) }
                         Box {
-                            IconButton(onClick = { overflow = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.explorer_options)) }
+                            IconButton(onClick = { overflow = true }, modifier = Modifier.prewarmMenuBlur()) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.explorer_options)) }
                             GlassDropdownMenu(expanded = overflow, onDismissRequest = { overflow = false }) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.explorer_refresh_both)) }, onClick = { overflow = false; vm.refreshAll() })
                                 DropdownMenuItem(text = { Text("Folder settings...") }, onClick = { overflow = false; showFolderSettings = true })

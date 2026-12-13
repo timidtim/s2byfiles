@@ -58,6 +58,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import android.os.SystemClock
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -409,14 +419,55 @@ private fun rememberSettlingTicks(): State<Int> {
 /** The view of the window a menu or sheet was opened from, so the copy of the screen can include a dialog under it. */
 val LocalGlassHost = staticCompositionLocalOf<View?> { null }
 
+/** A menu's blurred copy of the screen, taken the moment its button is pressed so the menu can open with the blur already there. */
+private object BlurCache {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var snap: WindowSnapshot? = null
+    private var radius = 0f
+    private var at = 0L
+    var inflight: Deferred<WindowSnapshot?>? = null
+        private set
+
+    fun fresh(radiusPx: Float): WindowSnapshot? =
+        snap?.takeIf { radius == radiusPx && SystemClock.uptimeMillis() - at < 2000 }
+
+    fun warm(view: View, radiusPx: Float) {
+        if (fresh(radiusPx) != null || inflight?.isActive == true) return
+        inflight = scope.async {
+            val r = runCatching { captureBlurred(view, null, radiusPx) }.getOrNull()
+            if (r != null) { snap = r; radius = radiusPx; at = SystemClock.uptimeMillis() }
+            r
+        }
+    }
+}
+
+/** Put on a button that opens a menu: starts the blurred copy on press, so the menu opens with its blur ready. */
+@Composable
+fun Modifier.prewarmMenuBlur(): Modifier {
+    val strength = LocalAppearance.current.blurOf(GlassKind.MENUS)
+    if (strength <= 0f) return this
+    val view = LocalView.current
+    val radiusPx = with(LocalDensity.current) { (4f + 36f * strength).dp.toPx() }
+    return this.pointerInput(radiusPx) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            BlurCache.warm(view, radiusPx)
+        }
+    }
+}
+
 /** A blurred copy of what is behind the current pane. A copy that fails (the window was not ready yet) is retried a few times. */
 @Composable
-private fun rememberWindowSnapshot(view: View, radiusPx: Float): State<WindowSnapshot?> {
+private fun rememberWindowSnapshot(view: View, radiusPx: Float, useCache: Boolean = false): State<WindowSnapshot?> {
     // Only a menu or sheet that was opened from a dialog names that dialog (LocalGlassHost). A dialog's own pane must not, or it
     // would paint its own, still empty, window into the copy of what is behind it.
     val host = LocalGlassHost.current
-    val state = remember { mutableStateOf<WindowSnapshot?>(null) }
+    val state = remember { mutableStateOf<WindowSnapshot?>(if (useCache && host == null) BlurCache.fresh(radiusPx) else null) }
     LaunchedEffect(view, host, radiusPx) {
+        if (state.value == null && useCache && host == null) {
+            // A copy started when the button was pressed may still be running: wait for it instead of starting another.
+            state.value = runCatching { BlurCache.inflight?.await() }.getOrNull()
+        }
         var tries = 0
         while (state.value == null && tries < 6) {
             state.value = runCatching { captureBlurred(view, host, radiusPx) }.getOrNull()
@@ -447,7 +498,7 @@ fun Modifier.glassPane(
     val view = LocalView.current
     val density = LocalDensity.current
     val radiusPx = with(density) { (4f + 36f * strength).dp.toPx() }
-    val snapshot by rememberWindowSnapshot(view, radiusPx)
+    val snapshot by rememberWindowSnapshot(view, radiusPx, useCache = kind == GlassKind.MENUS)
     var screenPos by remember { mutableStateOf(Offset.Zero) }
     var paneCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val redraw = rememberSettlingTicks()
