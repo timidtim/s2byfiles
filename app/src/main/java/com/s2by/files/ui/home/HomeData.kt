@@ -13,6 +13,9 @@ class HomeFile(val path: String, val name: String, val size: Long, val modified:
 
 object HomeData {
 
+    /** The last result, so the home screen can draw straight away when it is shown again. */
+    @Volatile var last: StorageSplit? = null
+
     private val FILES = MediaStore.Files.getContentUri("external")
 
     private val DOC_MIMES = listOf("pdf", "msword", "officedocument", "ms-excel", "ms-powerpoint", "opendocument", "rtf", "epub")
@@ -38,7 +41,7 @@ object HomeData {
                 }
             }
         }
-        StorageSplit(img, vid, aud, doc, app)
+        StorageSplit(img, vid, aud, doc, app).also { last = it }
     }.getOrDefault(StorageSplit(0, 0, 0, 0, 0))
 
     fun recent(context: Context, count: Int): List<HomeFile> = query(context, MediaStore.Files.FileColumns.DATE_MODIFIED, count)
