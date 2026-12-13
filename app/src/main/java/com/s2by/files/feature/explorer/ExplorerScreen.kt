@@ -410,7 +410,7 @@ fun ExplorerScreen(
                 TabStrip(
                     tabs = tabSet.tabs.map { t ->
                         val active = t.id == tabSet.activeId
-                        TabChip(t.id, tabTitle(if (active) state.path else t.path, rootPath, ui), active)
+                        TabChip(t.id, tabTitle(t.path, rootPath, ui), active)
                     },
                     onSelect = { vm.setActive(pane); vm.switchTab(pane, it) },
                     onClose = { vm.closeTab(pane, it) },

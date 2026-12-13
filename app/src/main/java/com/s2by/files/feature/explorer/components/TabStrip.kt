@@ -1,5 +1,6 @@
 package com.s2by.files.feature.explorer.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -24,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,8 +54,8 @@ fun TabStrip(
               key(tab.id) {
                 val requester = remember { BringIntoViewRequester() }
                 LaunchedEffect(tab.active) { if (tab.active) requester.bringIntoView() }
-                val container = if (tab.active) colors.secondaryContainer else colors.surfaceContainerHigh
-                val content = if (tab.active) colors.onSecondaryContainer else colors.onSurfaceVariant
+                val container by animateColorAsState(if (tab.active) colors.secondaryContainer else colors.surfaceContainerHigh, label = "tabContainer")
+                val content by animateColorAsState(if (tab.active) colors.onSecondaryContainer else colors.onSurfaceVariant, label = "tabContent")
                 Row(
                     Modifier
                         .bringIntoViewRequester(requester)

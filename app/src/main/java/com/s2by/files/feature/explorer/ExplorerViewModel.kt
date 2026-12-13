@@ -281,6 +281,7 @@ class ExplorerViewModel(
         reveal: Collection<String> = emptyList(),
         fallbacks: List<String> = emptyList(),
         restoreHistory: NavHistory? = null,
+        slide: NavDirection? = null,
     ) {
         navJobs[pane]?.cancel()
         updatePane(pane) { it.copy(loading = true) }
@@ -310,7 +311,7 @@ class ExplorerViewModel(
                     error = null,
                     viaRoot = listing.viaRoot,
                     selected = if (samePath) p.selected.filterTo(HashSet()) { s -> items.any { it.path == s } } else emptySet(),
-                    direction = if (initial || refresh || samePath) NavDirection.NONE else dir,
+                    direction = if (initial || refresh || samePath) NavDirection.NONE else (slide ?: dir),
                     cameFrom = if (!samePath && dir == NavDirection.BACK) childTowards(opened, p.path) else null,
                     history = restoreHistory ?: if (samePath) p.history else when (history) {
                         HistoryOp.VISIT -> p.history.visit(p.path, opened)
@@ -322,6 +323,7 @@ class ExplorerViewModel(
                     revealSeq = if (reveal.isEmpty()) p.revealSeq else p.revealSeq + 1,
                 )
             }
+            syncActiveTab(pane)
             PerfLog.i("navigate", "$opened items=${items.size} total=${(System.nanoTime() - navStart) / 1_000_000}ms (list + state update)")
             refreshMountState(pane, opened, listing.viaRoot)
         }
@@ -1101,6 +1103,18 @@ class ExplorerViewModel(
         return set.copy(tabs = set.tabs.map { if (it.id == set.activeId) it.copy(path = p.path, history = p.history) else it })
     }
 
+    /** Keeps the active tab's saved folder in step with the pane, so the tab strip always names the right folder. */
+    private fun syncActiveTab(pane: Pane) = _state.update { s ->
+        val set = s.tabs[pane]
+        if (set == null) {
+            s
+        } else {
+            val p = s.pane(pane)
+            val tabs = set.tabs.map { if (it.id == set.activeId) it.copy(path = p.path, history = p.history) else it }
+            s.copy(tabs = s.tabs + (pane to set.copy(tabs = tabs)))
+        }
+    }
+
     private fun storeTabs(pane: Pane, set: PaneTabs) = _state.update { it.copy(tabs = it.tabs + (pane to set)) }
 
     fun newTab(pane: Pane) {
@@ -1114,8 +1128,12 @@ class ExplorerViewModel(
         val set = snapshotTabs(pane)
         if (set.activeId == id) return
         val target = set.tabs.firstOrNull { it.id == id } ?: return
+        val toRight = set.tabs.indexOf(target) > set.tabs.indexOfFirst { it.id == set.activeId }
         storeTabs(pane, set.copy(activeId = id))
-        navigate(pane, target.path, history = HistoryOp.NONE, restoreHistory = target.history)
+        navigate(
+            pane, target.path, history = HistoryOp.NONE, restoreHistory = target.history,
+            slide = if (toRight) NavDirection.FORWARD else NavDirection.BACK,
+        )
     }
 
     fun closeTab(pane: Pane, id: Int) {
@@ -1130,7 +1148,10 @@ class ExplorerViewModel(
         }
         val next = rest[minOf(index, rest.lastIndex)]
         storeTabs(pane, PaneTabs(rest, next.id))
-        navigate(pane, next.path, history = HistoryOp.NONE, restoreHistory = next.history)
+        navigate(
+            pane, next.path, history = HistoryOp.NONE, restoreHistory = next.history,
+            slide = if (index <= rest.lastIndex) NavDirection.FORWARD else NavDirection.BACK,
+        )
     }
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
