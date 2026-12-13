@@ -57,6 +57,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -454,14 +455,16 @@ fun Modifier.glassPane(
     // never arrives (it failed) does not leave the pane invisible.
     var giveUp by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        delay(350)
+        delay(if (kind == GlassKind.MENUS) 220 else 350)
         giveUp = true
     }
+    // A menu is shown (and bounces in) as one piece, once its blur is ready, so the blur never pops in afterwards.
+    val gate = if (kind == GlassKind.MENUS) LocalMenuGate.current else null
+    val settled = snapshot != null || giveUp
+    LaunchedEffect(settled) { if (settled) gate?.ready = true }
     val pop by animateFloatAsState(if (kind == GlassKind.MENUS || snapshot != null || giveUp) 1f else 0f, tween(180, easing = FastOutSlowInEasing), label = "glassPop")
     // The system dims what is behind dialogs and sheets, but the pane sits in front of that dim, so repeat it over the copy.
     val dim = if (kind == GlassKind.MENUS) 0f else 0.32f
-    // Menus do not wait for the copy: they open at once on a mostly solid tint, which turns into the frosted glass when the copy arrives.
-    val reveal by animateFloatAsState(if (snapshot != null) 1f else 0f, tween(160), label = "glassReveal")
     val growPx = with(density) { grow.toPx() }
     return this
         .graphicsLayer {
@@ -493,15 +496,11 @@ fun Modifier.glassPane(
                             (s.windowOnScreen.y - origin.y).roundToInt(),
                         ),
                         dstSize = s.windowSize,
-                        alpha = if (kind == GlassKind.MENUS) reveal else 1f,
                         filterQuality = FilterQuality.Low,
                     )
                     if (dim > 0f) drawRect(Color.Black.copy(alpha = dim), size = area)
                 }
-                if (tint.isSpecified) {
-                    val tintAlpha = if (kind == GlassKind.MENUS) 0.92f + (tint.alpha - 0.92f) * reveal else tint.alpha
-                    drawRect(tint.copy(alpha = tintAlpha), size = area)
-                }
+                if (tint.isSpecified) drawRect(tint, size = area)
             }
             if (s != null || tint.isSpecified) {
                 if (root != null) {
@@ -699,11 +698,12 @@ fun GlassDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: 
         }
     }
     val tint = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f)
-    CompositionLocalProvider(LocalGlassHost provides host) {
+    val gate = remember { MenuGate() }
+    CompositionLocalProvider(LocalGlassHost provides host, LocalMenuGate provides gate) {
         Popup(popupPositionProvider = position, onDismissRequest = onDismissRequest, properties = PopupProperties(focusable = true)) {
             // The blur sits on this surface, so it always covers exactly the menu.
             Surface(
-                modifier = Modifier.menuPop().sizeIn(minWidth = 112.dp, maxWidth = 280.dp).glassPane(MenuDefaults.shape, GlassKind.MENUS, tint = tint),
+                modifier = Modifier.menuPop(gate).sizeIn(minWidth = 112.dp, maxWidth = 280.dp).glassPane(MenuDefaults.shape, GlassKind.MENUS, tint = tint),
                 shape = MenuDefaults.shape,
                 color = Color.Transparent,
             ) {
@@ -716,14 +716,26 @@ fun GlassDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: 
     }
 }
 
+/** Tells a menu's pop-in when the blur behind it is ready. Menus without blur have no gate and pop in at once. */
+class MenuGate {
+    var ready by mutableStateOf(false)
+}
+
+val LocalMenuGate = staticCompositionLocalOf<MenuGate?> { null }
+
 /** A springy pop for a menu: it grows from the corner nearest the screen edge it opened from, with a little overshoot. */
 @Composable
-fun Modifier.menuPop(): Modifier {
+fun Modifier.menuPop(gate: MenuGate? = null): Modifier {
     val view = LocalView.current
     val scale = remember { Animatable(0.7f) }
     val fade = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)) }
-    LaunchedEffect(Unit) { fade.animateTo(1f, tween(90)) }
+    val go = gate?.ready ?: true
+    LaunchedEffect(go) {
+        if (go) {
+            launch { fade.animateTo(1f, tween(90)) }
+            scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+        }
+    }
     var pos by remember { mutableStateOf(Offset.Zero) }
     return this
         .onGloballyPositioned { pos = it.screenPosition(view) }

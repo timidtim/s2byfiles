@@ -19,6 +19,7 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 import com.s2by.files.ui.theme.LocalGlassHost
 import androidx.compose.ui.Modifier
@@ -28,6 +29,8 @@ import com.s2by.files.ui.theme.GlassKind
 import com.s2by.files.ui.theme.LocalAppearance
 import com.s2by.files.ui.theme.blurOf
 import com.s2by.files.ui.theme.glassPane
+import com.s2by.files.ui.theme.MenuGate
+import com.s2by.files.ui.theme.LocalMenuGate
 import com.s2by.files.ui.theme.menuPop
 
 class MenuEntry(
@@ -49,7 +52,9 @@ fun ExpressiveMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<M
         val glass = LocalAppearance.current.blurOf(GlassKind.MENUS) > 0f
         val tint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)
         val groupColor = if (glass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh
-        Column(Modifier.menuPop().verticalScroll(rememberScrollState())) {
+        val gate = remember { MenuGate() }
+        CompositionLocalProvider(LocalMenuGate provides gate) {
+        Column(Modifier.menuPop(if (glass) gate else null).verticalScroll(rememberScrollState())) {
             shown.forEachIndexed { gi, group ->
                 if (gi > 0) Spacer(Modifier.height(2.dp))
                 // One blur pane per group, shaped like the group, so the slab never spills outside the rounded corners.
@@ -84,6 +89,7 @@ fun ExpressiveMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<M
                 }
                 }
             }
+        }
         }
     }
     }
