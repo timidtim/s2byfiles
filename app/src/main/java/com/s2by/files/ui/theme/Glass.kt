@@ -105,7 +105,6 @@ import androidx.compose.ui.unit.dp
 import com.s2by.files.core.model.AppearancePrefs
 import com.s2by.files.core.model.BackgroundMode
 import com.s2by.files.core.util.PerfLog
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
