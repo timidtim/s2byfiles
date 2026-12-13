@@ -50,12 +50,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -117,6 +122,17 @@ fun HomeScreen(
 
     fun open(f: HomeFile) = onOpenFile(FileItem.of(File(f.path)))
 
+    var list by remember { mutableStateOf<ListSpec?>(null) }
+    // Scan when Home is shown, and again after coming back from a list where files were removed.
+    LaunchedEffect(list == null) { if (list == null) ScanState.ensure(context, rootPath) }
+    val scan = ScanState.result
+
+    list?.let { spec ->
+        BackHandler { list = null }
+        HomeListScreen(spec, rootPath, onBack = { list = null }, onOpenFile = onOpenFile, onOpenFolder = onOpenFolder)
+        return
+    }
+
     // Transparent so the app's custom background shows through and the glass cards have something to blur.
     Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
         LazyColumn(
@@ -139,7 +155,7 @@ fun HomeScreen(
                 if (id in hidden) continue
                 when (id) {
                     "device" -> {
-                    item(key = "device") { DeviceCard(rootPath) { onOpenFolder(rootPath) } }
+                    item(key = "device") { DeviceCard(rootPath, onCategory = { list = categorySpec(it, ScanState.result) }) { onOpenFolder(rootPath) } }
                     }
                     "quick" -> {
                     item(key = "quick1") {
@@ -155,7 +171,7 @@ fun HomeScreen(
                     }
                     "recent" -> {
                     item(key = "recent") {
-                        GlassCard(Modifier.fillMaxWidth(), radius = HomeConfig.radius("recent").dp) {
+                        GlassCard(Modifier.fillMaxWidth(), radius = HomeConfig.radius("recent").dp, look = "recent") {
                             CardTitle("Recent", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 10.dp))
                             val list = recent
                             when {
@@ -171,7 +187,7 @@ fun HomeScreen(
                     }
                     "favorites" -> {
                     item(key = "favorites") {
-                        GlassCard(Modifier.fillMaxWidth(), radius = HomeConfig.radius("favorites").dp) {
+                        GlassCard(Modifier.fillMaxWidth(), radius = HomeConfig.radius("favorites").dp, look = "favorites") {
                             CardTitle("Favorites", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 10.dp))
                             if (bookmarks.isEmpty()) {
                                 Empty("Bookmark a folder to pin it here")
@@ -199,10 +215,13 @@ fun HomeScreen(
                         }
                     }
                     }
+                    "cleanup" -> {
+                        item(key = "cleanup") { CleanupCard(scan, ScanState.scanning) { list = it } }
+                    }
                     "big" -> {
                     item(key = "big") {
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            GlassCard(Modifier.weight(1.45f).fillMaxHeight(), radius = HomeConfig.radius("big").dp) {
+                            GlassCard(Modifier.weight(1.45f).fillMaxHeight(), radius = HomeConfig.radius("big").dp, look = "big") {
                                 CardTitle("Biggest files", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp))
                                 val list = largest
                                 when {
@@ -226,7 +245,7 @@ fun HomeScreen(
                                     }
                                 }
                             }
-                            GlassCard(Modifier.weight(1f).fillMaxHeight(), onClick = onOpenTrash, radius = HomeConfig.radius("big").dp) {
+                            GlassCard(Modifier.weight(1f).fillMaxHeight(), onClick = onOpenTrash, radius = HomeConfig.radius("big").dp, look = "big") {
                                 Column(
                                     Modifier.fillMaxSize().padding(16.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -252,24 +271,55 @@ fun HomeScreen(
 
 /** A card that shows the app background blurred behind it, following the bar blur slider. */
 @Composable
-internal fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, radius: Dp = DEFAULT_RADIUS.dp, content: @Composable ColumnScope.() -> Unit) {
+internal fun GlassCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    radius: Dp = DEFAULT_RADIUS.dp,
+    look: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val shape = RoundedCornerShape(radius)
     val glass = modifier.glassBlur(shape, GlassKind.BARS)
     val color = MaterialTheme.colorScheme.surfaceContainerHigh
+    val inner: @Composable () -> Unit = {
+        Box(propagateMinConstraints = true) {
+            if (look != null) CardBackground(look, Modifier.matchParentSize())
+            Column(content = content)
+        }
+    }
     if (onClick != null) {
-        Surface(onClick = onClick, shape = shape, color = color, modifier = glass) { Column(content = content) }
+        Surface(onClick = onClick, shape = shape, color = color, modifier = glass) { inner() }
     } else {
-        Surface(shape = shape, color = color, modifier = glass) { Column(content = content) }
+        Surface(shape = shape, color = color, modifier = glass) { inner() }
+    }
+}
+
+/** The colour or picture a card was given in Settings, drawn behind its content. */
+@Composable
+private fun CardBackground(id: String, modifier: Modifier) {
+    val look = HomeConfig.look(id)
+    if (look.color == 0 && look.image.isEmpty()) return
+    Box(modifier) {
+        if (look.color != 0) Box(Modifier.matchParentSize().background(Color(look.color).copy(alpha = look.opacity)))
+        if (look.image.isNotEmpty()) {
+            AsyncImage(
+                model = File(look.image),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alpha = look.opacity,
+                modifier = Modifier.matchParentSize().blur(look.blur.dp, BlurredEdgeTreatment.Unbounded),
+            )
+        }
     }
 }
 
 @Composable
-private fun CardTitle(text: String, modifier: Modifier = Modifier) {
+internal fun CardTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = modifier)
 }
 
 @Composable
-private fun Empty(text: String) {
+internal fun Empty(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
@@ -298,7 +348,7 @@ private fun RecentTile(file: HomeFile, onClick: () -> Unit) {
 
 @Composable
 private fun Tile(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    GlassCard(modifier, onClick = onClick, radius = HomeConfig.radius("quick").dp) {
+    GlassCard(modifier, onClick = onClick, radius = HomeConfig.radius("quick").dp, look = "quick") {
         Column(
             Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

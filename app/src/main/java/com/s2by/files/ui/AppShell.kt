@@ -214,7 +214,10 @@ fun AppShell(
     val stack = remember { RouteStack(app) }
     val route = stack.route
     var visitedOtherRoute by remember { mutableStateOf(false) }
-    var showHome by remember { mutableStateOf(true) }
+    var showHome by remember {
+        com.s2by.files.ui.home.HomeConfig.load(app)
+        mutableStateOf(com.s2by.files.ui.home.HomeConfig.startOnHome)
+    }
     fun clearToFiles() {
         showHome = false
         stack.clear()

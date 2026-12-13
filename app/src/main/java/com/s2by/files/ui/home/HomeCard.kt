@@ -7,6 +7,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,7 +59,7 @@ private class Seg(val bytes: Long, val color: Color)
 
 /** First home card: phone picture and details on the left, storage chart on the right. Set up in Settings, Home screen. */
 @Composable
-fun DeviceCard(rootPath: String, onClick: () -> Unit) {
+fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit) {
     val context = LocalContext.current
     remember { HomeConfig.load(context) }
     val cs = MaterialTheme.colorScheme
@@ -67,17 +68,16 @@ fun DeviceCard(rootPath: String, onClick: () -> Unit) {
     val total = usage.first
     val free = usage.second
     val used = (total - free).coerceAtLeast(0L)
-    val split by produceState<StorageSplit?>(HomeData.last) { value = withContext(Dispatchers.IO) { HomeData.split(context) } }
-    val s = split
-
+    val scan = ScanState.result
+    val cached = remember { ScanState.cached(context) }
+    val five = scan?.sizes ?: cached
     val colors = homeColors(cs, HomeConfig.palette, HomeConfig.catColors)
-    val known = if (s == null) 0L else s.images + s.video + s.audio + s.docs + s.apps
-    val sizes = if (s == null) List(6) { 0L } else listOf(s.images, s.video, s.audio, s.docs, s.apps, (used - known).coerceAtLeast(0L))
+    val sizes = if (five == null) List(6) { 0L } else five + (used - five.sum()).coerceAtLeast(0L)
     val segs = sizes.mapIndexed { i, b -> Seg(b, colors[i]) }
 
     val grow = remember { Animatable(if (FillOnce.played) 1f else 0f) }
-    LaunchedEffect(s != null) {
-        if (s != null && !FillOnce.played) {
+    LaunchedEffect(five != null) {
+        if (five != null && !FillOnce.played) {
             grow.animateTo(1f, tween(1500, easing = FastOutSlowInEasing))
             FillOnce.played = true
         }
@@ -86,7 +86,7 @@ fun DeviceCard(rootPath: String, onClick: () -> Unit) {
     val pct = if (total > 0L) (used * 100 / total).toInt() else 0
     val bars = HomeConfig.chart == "bar"
 
-    GlassCard(Modifier.fillMaxWidth(), onClick = onClick, radius = HomeConfig.radius("device").dp) {
+    GlassCard(Modifier.fillMaxWidth(), onClick = onClick, radius = HomeConfig.radius("device").dp, look = "device") {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 DeviceInfoColumn(Modifier.weight(1f).padding(end = 8.dp))
@@ -95,7 +95,7 @@ fun DeviceCard(rootPath: String, onClick: () -> Unit) {
                         Text("$pct%", style = MaterialTheme.typography.headlineMedium)
                         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             segs.forEachIndexed { i, seg ->
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onCategory(i) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(HOME_CATS[i].icon, contentDescription = HOME_CATS[i].label, tint = seg.color, modifier = Modifier.size(18.dp))
                                     Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(track)) {
                                         val frac = if (total > 0L) seg.bytes.toFloat() / total.toFloat() else 0f
@@ -137,14 +137,18 @@ fun DeviceCard(rootPath: String, onClick: () -> Unit) {
                         "${Formatter.formatShortFileSize(context, used)} of ${Formatter.formatShortFileSize(context, total)}",
                         style = MaterialTheme.typography.labelLarge,
                     )
-                    Text("${Formatter.formatShortFileSize(context, free)} free", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                    Text(
+                        if (ScanState.scanning) "${Formatter.formatShortFileSize(context, free)} free  \u00B7  scanning\u2026" else "${Formatter.formatShortFileSize(context, free)} free",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = cs.onSurfaceVariant,
+                    )
                 }
             }
             if (!bars) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     segs.forEachIndexed { i, seg ->
                         Row(
-                            Modifier.clip(RoundedCornerShape(12.dp)).background(seg.color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                            Modifier.clip(RoundedCornerShape(12.dp)).clickable { onCategory(i) }.background(seg.color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {

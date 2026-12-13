@@ -1,5 +1,10 @@
 package com.s2by.files.feature.settings
 
+import android.content.Intent
+import android.provider.Settings
+import com.s2by.files.ui.home.CardLook
+import com.s2by.files.ui.home.ScanState
+import com.s2by.files.ui.home.StorageScan
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -65,6 +70,9 @@ fun HomeScreenPage(back: () -> Unit) {
     val scope = rememberCoroutineScope()
     // -1 is the empty part of the chart, 0..5 are the categories.
     var picking by remember { mutableStateOf<Int?>(null) }
+    // Card whose background colour is being picked, and card whose background picture is being chosen.
+    var bgColorFor by remember { mutableStateOf<String?>(null) }
+    var bgImageFor by remember { mutableStateOf<String?>(null) }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -83,13 +91,45 @@ fun HomeScreenPage(back: () -> Unit) {
         }
     }
 
+    val bgPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val target = bgImageFor
+        if (uri != null && target != null) scope.launch {
+            val path = withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = File(context.filesDir, "card-bg-${System.currentTimeMillis()}")
+                    context.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+                    file.path
+                }.getOrNull()
+            }
+            if (path != null) HomeConfig.setLook(context, target, HomeConfig.look(target).copy(image = path))
+        }
+    }
+    val bgActions = BgActions(
+        onColor = { bgColorFor = it },
+        onImage = { id ->
+            bgImageFor = id
+            bgPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
+    )
+
     val colors = homeColors(cs, HomeConfig.palette, HomeConfig.catColors)
     val trackNow = if (HomeConfig.trackColor != 0) Color(HomeConfig.trackColor) else cs.onSurface.copy(alpha = 0.12f)
 
     SettingsPageScaffold(title = "Home screen", onBack = back) {
+        SettingsGroup(title = "General") {
+            switch("Open the app on Home", HomeConfig.startOnHome, { HomeConfig.startOnHome = it; HomeConfig.save(context) })
+            link(
+                "Installed app sizes",
+                summary = if (StorageScan.hasUsageAccess(context)) "On" else "Needs usage access",
+                chevron = true,
+            ) {
+                context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            link("Rescan storage", summary = "Runs the next time Home opens", chevron = false) { ScanState.invalidate() }
+        }
         SettingsGroup(title = "Card 1 · Device and storage") {
             switch("Show card", "device" !in HomeConfig.hidden, { HomeConfig.setShown(context, "device", it) })
-            layoutOf(context, "device")
+            layoutOf(context, "device", bgActions)
             custom(title = "Chart") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(HomeConfig.chart == "pie", { HomeConfig.chart = "pie"; HomeConfig.save(context) }, { Text("Pie") })
@@ -141,25 +181,40 @@ fun HomeScreenPage(back: () -> Unit) {
         }
         SettingsGroup(title = "Card 2 · Quick folders") {
             switch("Show card", "quick" !in HomeConfig.hidden, { HomeConfig.setShown(context, "quick", it) })
-            layoutOf(context, "quick")
+            layoutOf(context, "quick", bgActions)
         }
         SettingsGroup(title = "Card 3 · Recent") {
             switch("Show card", "recent" !in HomeConfig.hidden, { HomeConfig.setShown(context, "recent", it) })
-            layoutOf(context, "recent")
+            layoutOf(context, "recent", bgActions)
         }
         SettingsGroup(title = "Card 4 · Favorites") {
             switch("Show card", "favorites" !in HomeConfig.hidden, { HomeConfig.setShown(context, "favorites", it) })
-            layoutOf(context, "favorites")
+            layoutOf(context, "favorites", bgActions)
         }
         SettingsGroup(title = "Card 5 · Biggest files and trash") {
             switch("Show card", "big" !in HomeConfig.hidden, { HomeConfig.setShown(context, "big", it) })
-            layoutOf(context, "big")
+            layoutOf(context, "big", bgActions)
+        }
+        SettingsGroup(title = "Card 6 \u00B7 Cleanup") {
+            switch("Show card", "cleanup" !in HomeConfig.hidden, { HomeConfig.setShown(context, "cleanup", it) })
+            layoutOf(context, "cleanup", bgActions)
         }
         SettingsGroup(title = "Order") {
             custom { CardOrderEditor(context) }
         }
     }
 
+    bgColorFor?.let { id ->
+        ColorPickerDialog(
+            initial = HomeConfig.look(id).color.let { if (it != 0) it else cs.surfaceContainerHigh.toArgb() },
+            title = "Background colour",
+            onPick = { picked ->
+                HomeConfig.setLook(context, id, HomeConfig.look(id).copy(color = picked))
+                bgColorFor = null
+            },
+            onDismiss = { bgColorFor = null },
+        )
+    }
     picking?.let { which ->
         ColorPickerDialog(
             initial = (if (which < 0) trackNow else colors[which]).toArgb(),
@@ -186,7 +241,9 @@ private fun Dot(color: Color) {
 }
 
 /** Corner radius and position in the stack, for one card. */
-private fun SettingsGroupScope.layoutOf(context: android.content.Context, id: String) {
+private class BgActions(val onColor: (String) -> Unit, val onImage: (String) -> Unit)
+
+private fun SettingsGroupScope.layoutOf(context: android.content.Context, id: String, bg: BgActions) {
     slider(
         title = "Corner radius",
         value = HomeConfig.radius(id).toFloat(),
@@ -194,6 +251,29 @@ private fun SettingsGroupScope.layoutOf(context: android.content.Context, id: St
         steps = 39,
         valueLabel = { "${it.toInt()} dp" },
         onChange = { HomeConfig.setRadius(context, id, it.toInt()) },
+    )
+    custom(title = "Background") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton({ bg.onColor(id) }) { Text("Colour") }
+            OutlinedButton({ bg.onImage(id) }) { Text("Image") }
+            OutlinedButton({ HomeConfig.setLook(context, id, CardLook()) }) { Text("Reset") }
+        }
+    }
+    slider(
+        title = "Background blur",
+        value = HomeConfig.look(id).blur,
+        range = 0f..40f,
+        steps = 39,
+        valueLabel = { "${it.toInt()}" },
+        onChange = { HomeConfig.setLook(context, id, HomeConfig.look(id).copy(blur = it)) },
+    )
+    slider(
+        title = "Background opacity",
+        value = HomeConfig.look(id).opacity,
+        range = 0.1f..1f,
+        steps = 0,
+        valueLabel = { "${(it * 100).toInt()}%" },
+        onChange = { HomeConfig.setLook(context, id, HomeConfig.look(id).copy(opacity = it)) },
     )
 }
 
@@ -203,6 +283,7 @@ private val CARD_NAMES = mapOf(
     "recent" to "Recent",
     "favorites" to "Favorites",
     "big" to "Biggest files and trash",
+    "cleanup" to "Cleanup",
 )
 
 /** Tiles in home-screen order. Hold the handle and drag a tile up or down; the others slide out of the way. */

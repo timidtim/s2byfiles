@@ -17,6 +17,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import java.io.File
 import kotlin.math.ceil
 
 /** Settings of the first home card (device info + storage chart). Kept in plain preferences; read and written from the UI thread. */
@@ -31,6 +32,19 @@ object HomeConfig {
     var order by mutableStateOf(HOME_CARD_IDS)
     /** Corner radius in dp per card id; a card without an entry uses [DEFAULT_RADIUS]. */
     var radii by mutableStateOf(emptyMap<String, Int>())
+
+    var looks by mutableStateOf(emptyMap<String, CardLook>())
+    /** Open the app on Home (true) or straight on the file browser. */
+    var startOnHome by mutableStateOf(true)
+
+    fun look(id: String): CardLook = looks[id] ?: CardLook()
+
+    fun setLook(c: Context, id: String, look: CardLook) {
+        val old = this.look(id)
+        if (old.image.isNotEmpty() && old.image != look.image) File(old.image).delete()
+        looks = looks + (id to look)
+        save(c)
+    }
 
     fun radius(id: String): Int = radii[id] ?: DEFAULT_RADIUS
 
@@ -68,6 +82,12 @@ object HomeConfig {
         hidden = p.getStringSet("hidden", emptySet()).orEmpty().toSet()
         val savedOrder = p.getString("order", "").orEmpty().split(",").filter { it in HOME_CARD_IDS }.distinct()
         order = savedOrder + HOME_CARD_IDS.filter { it !in savedOrder }
+        startOnHome = p.getBoolean("startOnHome", true)
+        looks = p.getString("looks", "").orEmpty().split(";").mapNotNull { e ->
+            val f = e.split("|")
+            if (f.size != 5) return@mapNotNull null
+            f[0] to CardLook(f[1].toIntOrNull() ?: 0, f[2], f[3].toFloatOrNull() ?: 0f, f[4].toFloatOrNull() ?: 1f)
+        }.toMap()
         radii = p.getString("radii", "").orEmpty().split(",").mapNotNull { e ->
             val (k, v) = e.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
             v.toIntOrNull()?.let { k to it }
@@ -91,7 +111,7 @@ object HomeConfig {
     fun save(c: Context) {
         prefs(c).edit()
             .putString("chart", chart).putInt("palette", palette)
-            .putString("catColors", catColors.joinToString(",")).putStringSet("hidden", hidden).putString("order", order.joinToString(",")).putString("radii", radii.entries.joinToString(",") { "${it.key}:${it.value}" }).putInt("trackColor", trackColor)
+            .putString("catColors", catColors.joinToString(",")).putStringSet("hidden", hidden).putBoolean("startOnHome", startOnHome).putString("looks", looks.entries.joinToString(";") { (k, v) -> "$k|${v.color}|${v.image}|${v.blur}|${v.opacity}" }).putString("order", order.joinToString(",")).putString("radii", radii.entries.joinToString(",") { "${it.key}:${it.value}" }).putInt("trackColor", trackColor)
             .putString("icon", icon)
             .putBoolean("showModel", showModel).putBoolean("showRam", showRam).putBoolean("showCpu", showCpu)
             .putBoolean("showAndroid", showAndroid).putBoolean("showRom", showRom)
@@ -103,7 +123,10 @@ object HomeConfig {
 const val DEFAULT_RADIUS = 28
 
 /** Card ids in their default order. */
-val HOME_CARD_IDS = listOf("device", "quick", "recent", "favorites", "big")
+val HOME_CARD_IDS = listOf("device", "quick", "recent", "favorites", "big", "cleanup")
+
+/** Background of one card. colour 0 = none; opacity applies to colour and picture. */
+data class CardLook(val color: Int = 0, val image: String = "", val blur: Float = 0f, val opacity: Float = 1f)
 
 class HomeCat(val label: String, val icon: ImageVector)
 
