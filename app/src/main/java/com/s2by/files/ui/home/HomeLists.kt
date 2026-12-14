@@ -238,6 +238,12 @@ private fun FileRow(
     val cs = MaterialTheme.colorScheme
     val file = File(f.path)
     val picture = file.extension.lowercase() in PICTURE_EXT
+    // Small, still thumbnails only. Decoding every GIF as an animation, at full size, ran the app out of memory.
+    val thumb = remember(f.path) {
+        val b = coil3.request.ImageRequest.Builder(context).data(file).size(coil3.size.Size(160, 160))
+        if (file.extension.lowercase().let { it == "gif" || it == "webp" }) b.decoderFactory(coil3.decode.BitmapFactoryDecoder.Factory())
+        b.build()
+    }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
             .combinedClickable(
@@ -248,7 +254,7 @@ private fun FileRow(
     ) {
         Checkbox(checked = checked, onCheckedChange = { onToggle() })
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(cs.primary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-            if (picture) AsyncImage(model = file, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (picture) AsyncImage(model = thumb, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Icon(Icons.Rounded.Description, contentDescription = null, tint = cs.primary)
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {

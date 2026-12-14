@@ -2,11 +2,15 @@ package com.s2by.files
 
 import android.app.Application
 import android.os.Build
+import coil3.EventListener
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
+import coil3.request.ErrorResult
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
 import coil3.video.VideoFrameDecoder
@@ -49,5 +53,22 @@ class StrataApp : Application(), SingletonImageLoader.Factory {
                 add(ApkIconKeyer())
             }
             .crossfade(true)
+            .eventListener(ImageLog)
             .build()
+}
+
+/** Logs images that are big or fail, so a crash while loading pictures can be traced to the file that caused it. */
+private object ImageLog : EventListener() {
+    override fun onStart(request: ImageRequest) {
+        PerfLog.i("image", "start ${request.data}")
+    }
+
+    override fun onSuccess(request: ImageRequest, result: SuccessResult) {
+        val mb = result.image.size shr 20
+        if (mb >= 1) PerfLog.i("image", "big ${result.image.width}x${result.image.height} ${mb}MB ${request.data}")
+    }
+
+    override fun onError(request: ImageRequest, result: ErrorResult) {
+        PerfLog.i("image", "FAILED ${request.data}: ${result.throwable}")
+    }
 }
