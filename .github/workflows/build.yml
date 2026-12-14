@@ -52,14 +52,24 @@ jobs:
 
       - name: Build the debug APK
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        run: ./gradlew --stacktrace :app:assembleDebug
+        run: ./gradlew --stacktrace :app:assembleDebug -Pbuild.number=${{ github.run_number }}
+
+      - name: Name the test APKs
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          v="0.0.0.0.${{ github.run_number }}"
+          mkdir -p named
+          cp app/build/outputs/apk/debug/*.apk "named/s2byFiles-${v}-debug.apk"
+          if ls app/build/outputs/apk/minified/*.apk >/dev/null 2>&1; then
+            cp app/build/outputs/apk/minified/*.apk "named/s2byFiles-${v}-optimized.apk"
+          fi
 
       - name: Upload the debug APK
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/upload-artifact@v7
         with:
-          name: strata-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: s2byFiles-0.0.0.0.${{ github.run_number }}-debug
+          path: named/*-debug.apk
           retention-days: 14
           if-no-files-found: error
 
@@ -68,15 +78,15 @@ jobs:
       - name: Build the optimized test APK
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         continue-on-error: true
-        run: ./gradlew --stacktrace :app:assembleMinified
+        run: ./gradlew --stacktrace :app:assembleMinified -Pbuild.number=${{ github.run_number }}
 
       - name: Upload the optimized test APK
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: s2byfiles-optimized
-          path: app/build/outputs/apk/minified/*.apk
+          name: s2byFiles-0.0.0.0.${{ github.run_number }}-optimized
+          path: named/*-optimized.apk
           retention-days: 14
           if-no-files-found: error
 

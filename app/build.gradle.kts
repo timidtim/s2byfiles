@@ -13,6 +13,9 @@ val keystoreProperties = Properties().apply {
 }
 val hasReleaseKeystore = keystorePropertiesFile.exists()
 
+// CI passes -Pbuild.number=<run number>. Test builds are then named 0.0.0.0.<run number>; tagged releases keep strata.versionName.
+val buildNumber = (findProperty("build.number") as String?)?.toIntOrNull()
+
 android {
     namespace = "com.s2by.files"
 
@@ -24,8 +27,8 @@ android {
         applicationId = "com.s2by.files"
         minSdk = 24
         targetSdk = 36
-        versionCode = (project.property("strata.versionCode") as String).toInt()
-        versionName = project.property("strata.versionName") as String
+        versionCode = (project.property("strata.versionCode") as String).toInt() + (buildNumber ?: 0)
+        versionName = if (buildNumber != null) "0.0.0.0.$buildNumber" else project.property("strata.versionName") as String
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
