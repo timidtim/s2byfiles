@@ -88,3 +88,9 @@
 
 -dontoptimize
 -keep class com.android.tools.r8.** { *; }
+
+# dnsjava (sshj/smb dependency) references Windows-only JNA and lombok
+-dontwarn com.sun.jna.**
+-dontwarn lombok.**
+-dontwarn org.xbill.DNS.**
+-dontwarn java.net.spi.InetAddressResolverProvider
