@@ -359,18 +359,10 @@ private fun ColorPreview(scheme: ColorScheme, extra: ExtraColors, onPick: (Color
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Tap(ColorPiece.SWITCH_ON, onPick) {
-                            Switch(
-                                checked = true,
-                                onCheckedChange = null,
-                                colors = SwitchDefaults.colors(checkedTrackColor = extra.switchOn, uncheckedTrackColor = extra.switchOff),
-                            )
+                            com.s2by.files.ui.AppSwitch(checked = true, onCheckedChange = null)
                         }
                         Tap(ColorPiece.SWITCH_OFF, onPick) {
-                            Switch(
-                                checked = false,
-                                onCheckedChange = null,
-                                colors = SwitchDefaults.colors(checkedTrackColor = extra.switchOn, uncheckedTrackColor = extra.switchOff),
-                            )
+                            com.s2by.files.ui.AppSwitch(checked = false, onCheckedChange = null)
                         }
                     }
                     Tap(ColorPiece.SLIDER, onPick, Modifier.fillMaxWidth()) {

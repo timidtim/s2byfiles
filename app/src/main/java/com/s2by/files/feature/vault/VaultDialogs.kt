@@ -142,7 +142,7 @@ fun VaultSetupDialog(onDismiss: () -> Unit, onReady: () -> Unit) {
                     ) {
                         Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
                         Text(stringResource(R.string.vault_use_biometric), Modifier.weight(1f))
-                        Switch(checked = useBiometric, onCheckedChange = null, enabled = !busy)
+                        com.s2by.files.ui.AppSwitch(checked = useBiometric, onCheckedChange = null, enabled = !busy)
                     }
                 }
                 Text(

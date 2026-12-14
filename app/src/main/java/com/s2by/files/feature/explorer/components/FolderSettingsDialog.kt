@@ -268,7 +268,7 @@ private fun SectionLabel(text: String) {
 private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        com.s2by.files.ui.AppSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 

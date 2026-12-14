@@ -1,5 +1,8 @@
 package com.s2by.files.feature.settings
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import com.s2by.files.ui.ControlStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -372,6 +375,26 @@ private fun AppearanceMain(settings: StrataSettings, act: SettingsActions, onBac
                 }
             }
         }
+        SettingsGroup("Sliders and switches") {
+            custom(title = "Slider style") {
+                var demo by remember { mutableStateOf(0.6f) }
+                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StyleChips(ControlStyle.SLIDERS, ControlStyle.slider) { ControlStyle.setSlider(context, it) }
+                    com.s2by.files.ui.AppSlider(value = demo, onValueChange = { demo = it })
+                }
+            }
+            custom(title = "Switch style") {
+                var demoA by remember { mutableStateOf(true) }
+                var demoB by remember { mutableStateOf(false) }
+                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StyleChips(ControlStyle.SWITCHES, ControlStyle.switch) { ControlStyle.setSwitch(context, it) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        com.s2by.files.ui.AppSwitch(demoA, { demoA = it })
+                        com.s2by.files.ui.AppSwitch(demoB, { demoB = it })
+                    }
+                }
+            }
+        }
         SettingsGroup(stringResource(R.string.settings_group_motion)) {
             choice(tr(R.string.settings_animations), MotionStyle.entries, a.motion, { tr(it.label) }, { m -> act.appearance { it.copy(motion = m) } }, icon = Icons.Rounded.Animation)
             switch(tr(R.string.settings_haptics), a.haptics, { v -> act.appearance { it.copy(haptics = v) } }, summary = tr(R.string.settings_haptics_summary), icon = Icons.Rounded.Vibration)
@@ -687,8 +710,15 @@ fun ThemePreview(settings: StrataSettings, compact: Boolean = false) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = {}) { Text(stringResource(R.string.settings_preview_paste)) }
                 Spacer(Modifier.weight(1f))
-                Switch(checked = true, onCheckedChange = null)
+                com.s2by.files.ui.AppSwitch(checked = true, onCheckedChange = null)
             }
         }
+    }
+}
+
+@Composable
+private fun StyleChips(names: List<String>, selected: Int, onPick: (Int) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        names.forEachIndexed { i, n -> FilterChip(selected == i, { onPick(i) }, { Text(n) }) }
     }
 }

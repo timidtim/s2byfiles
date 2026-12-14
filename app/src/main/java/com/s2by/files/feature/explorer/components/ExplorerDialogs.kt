@@ -199,7 +199,7 @@ private fun ToggleRow(label: String, checked: Boolean, tag: String? = null, onCh
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = checked, onCheckedChange = onChange)
+        com.s2by.files.ui.AppSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 

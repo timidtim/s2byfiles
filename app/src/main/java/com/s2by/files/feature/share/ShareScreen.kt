@@ -160,7 +160,7 @@ private fun Running(share: RunningShare, how: String, onStop: () -> Unit) {
 private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().toggleable(checked, onValueChange = onChange), verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null)
+        com.s2by.files.ui.AppSwitch(checked = checked, onCheckedChange = null)
     }
 }
 

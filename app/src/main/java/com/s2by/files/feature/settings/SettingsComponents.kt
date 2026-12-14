@@ -208,19 +208,7 @@ fun SettingsGroupScope.switch(
         leadingContent = icon?.let { { SettingIcon(it, tint) } },
         supportingContent = summary?.let { { Text(it) } },
         trailingContent = {
-            Switch(
-                checked = checked,
-                onCheckedChange = null,
-                enabled = enabled,
-                colors = LocalExtraColors.current.let { ex ->
-                    SwitchDefaults.colors(checkedTrackColor = ex.switchOn, uncheckedTrackColor = ex.switchOff)
-                },
-                thumbContent = if (checked) {
-                    { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
-                } else {
-                    null
-                },
-            )
+            com.s2by.files.ui.AppSwitch(checked = checked, onCheckedChange = null, enabled = enabled, icon = true)
         },
     ) { Text(title) }
 }

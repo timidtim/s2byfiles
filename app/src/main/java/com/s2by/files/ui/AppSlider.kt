@@ -1,5 +1,11 @@
 package com.s2by.files.ui
 
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -70,15 +76,21 @@ fun AppSlider(
 
     val span = valueRange.endInclusive - valueRange.start
     val fraction = if (span > 0f) ((value - valueRange.start) / span).coerceIn(0f, 1f) else 0f
-    val fillWidth = with(density) { maxOf(height, (widthPx * fraction).toDp()) }
+    val style = ControlStyle.slider
+    val wDp = with(density) { widthPx.toDp() }
+    val boxHeight = when (style) {
+        1 -> 28.dp
+        2 -> 40.dp
+        else -> height
+    }
+    val shapeMod = if (style == 0) Modifier.clip(CircleShape).background(track) else Modifier
 
     Box(
         modifier
             .fillMaxWidth()
-            .height(height)
+            .height(boxHeight)
             .alpha(if (enabled) 1f else 0.4f)
-            .clip(CircleShape)
-            .background(track)
+            .then(shapeMod)
             .onSizeChanged { widthPx = it.width }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
@@ -101,14 +113,45 @@ fun AppSlider(
             },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(Modifier.fillMaxHeight().width(fillWidth).clip(CircleShape).background(fill))
-        Box(
-            Modifier
-                .offset(x = fillWidth - 14.dp)
-                .width(4.dp)
-                .height(16.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)),
-        )
+        when (style) {
+            1 -> {
+                // Line: thin track, round knob.
+                val knob = 22.dp
+                val x = (wDp - knob) * fraction
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(track))
+                Box(Modifier.width(x + knob / 2).height(4.dp).clip(CircleShape).background(fill))
+                Box(Modifier.offset(x = x).size(knob).clip(CircleShape).background(fill))
+            }
+            2 -> {
+                // Handle: the fill and the empty part are separate bars with a gap and a tall handle between them.
+                val x = (wDp - 4.dp) * fraction
+                Box(Modifier.width((x - 6.dp).coerceAtLeast(0.dp)).height(16.dp).clip(CircleShape).background(fill))
+                Box(Modifier.offset(x = x + 10.dp).width((wDp - x - 10.dp).coerceAtLeast(0.dp)).height(16.dp).clip(CircleShape).background(track))
+                Box(Modifier.offset(x = x).width(4.dp).height(36.dp).clip(CircleShape).background(fill))
+            }
+            3 -> {
+                // Ticks: a thin track with tick marks and a rounded block knob.
+                val knob = 14.dp
+                val x = (wDp - knob) * fraction
+                Row(Modifier.fillMaxWidth().padding(horizontal = knob / 2), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    repeat(11) { Box(Modifier.width(2.dp).height(if (it % 5 == 0) 16.dp else 9.dp).clip(CircleShape).background(track.copy(alpha = 0.3f))) }
+                }
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(track))
+                Box(Modifier.width(x + knob / 2).height(6.dp).clip(CircleShape).background(fill))
+                Box(Modifier.offset(x = x).width(knob).height(28.dp).clip(RoundedCornerShape(6.dp)).background(fill))
+            }
+            else -> {
+                val fillWidth = maxOf(height, wDp * fraction)
+                Box(Modifier.fillMaxHeight().width(fillWidth).clip(CircleShape).background(fill))
+                Box(
+                    Modifier
+                        .offset(x = fillWidth - 14.dp)
+                        .width(4.dp)
+                        .height(16.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)),
+                )
+            }
+        }
     }
 }
