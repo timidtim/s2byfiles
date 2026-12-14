@@ -206,6 +206,13 @@ fun Modifier.glassBlur(shape: Shape = RectangleShape, kind: GlassKind = GlassKin
     return backgroundPatchGlass(shape, a, strength, anchored = kind == GlassKind.DRAWER)
 }
 
+/** Like [glassBlur] but with a strength of its own (0..1) instead of one of the Appearance blur sliders. Used by the Home cards. */
+@Composable
+fun Modifier.glassBlurAmount(shape: Shape, strength: Float): Modifier {
+    if (strength <= 0f) return this
+    return backgroundPatchGlass(shape, LocalAppearance.current, strength.coerceIn(0f, 1f))
+}
+
 /** Paints a patch of the (pre-blurred) custom background behind the component. */
 @Composable
 private fun Modifier.backgroundPatchGlass(shape: Shape, a: AppearancePrefs, strength: Float, anchored: Boolean = false): Modifier {

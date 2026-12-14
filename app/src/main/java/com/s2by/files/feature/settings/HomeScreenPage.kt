@@ -271,6 +271,14 @@ private fun SettingsGroupScope.layoutOf(context: android.content.Context, id: St
         valueLabel = { "${it.toInt()} dp" },
         onChange = { HomeConfig.setRadius(context, id, it.toInt()) },
     )
+    slider(
+        title = "Glass",
+        value = HomeConfig.glass(id).toFloat(),
+        range = 0f..100f,
+        steps = 19,
+        valueLabel = { "${it.toInt()}%" },
+        onChange = { HomeConfig.setGlass(context, id, it.toInt()) },
+    )
     custom(title = "Background") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ bg.onColor(id) }) { Text("Colour") }

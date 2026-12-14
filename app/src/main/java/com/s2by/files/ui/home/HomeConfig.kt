@@ -35,6 +35,9 @@ object HomeConfig {
     /** Corner radius in dp per card id; a card without an entry uses [DEFAULT_RADIUS]. */
     var radii by mutableStateOf(emptyMap<String, Int>())
 
+    /** Glass amount 0..100 per card id: how see-through the card is and how much of the background it blurs. Not tied to the Appearance blur sliders. */
+    var glass by mutableStateOf(emptyMap<String, Int>())
+
     var looks by mutableStateOf(emptyMap<String, CardLook>())
     /** Open the app on Home (true) or straight on the file browser. */
     var startOnHome by mutableStateOf(true)
@@ -49,6 +52,13 @@ object HomeConfig {
     }
 
     fun radius(id: String): Int = radii[id] ?: DEFAULT_RADIUS
+
+    fun glass(id: String): Int = glass[id] ?: DEFAULT_GLASS
+
+    fun setGlass(c: Context, id: String, pct: Int) {
+        glass = glass + (id to pct)
+        save(c)
+    }
 
     fun setRadius(c: Context, id: String, dp: Int) {
         radii = radii + (id to dp)
@@ -94,6 +104,10 @@ object HomeConfig {
             val (k, v) = e.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
             v.toIntOrNull()?.let { k to it }
         }.toMap()
+        glass = p.getString("glass", "").orEmpty().split(",").mapNotNull { e ->
+            val (k, v) = e.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
+            v.toIntOrNull()?.let { k to it }
+        }.toMap()
         trackColor = p.getInt("trackColor", 0)
         icon = p.getString("icon", "").orEmpty()
         showModel = p.getBoolean("showModel", true)
@@ -114,6 +128,7 @@ object HomeConfig {
         prefs(c).edit()
             .putString("chart", chart).putInt("palette", palette)
             .putString("catColors", catColors.joinToString(",")).putStringSet("hidden", hidden).putBoolean("startOnHome", startOnHome).putString("looks", looks.entries.joinToString(";") { (k, v) -> "$k|${v.color}|${v.image}|${v.blur}|${v.opacity}" }).putString("order", order.joinToString(",")).putString("radii", radii.entries.joinToString(",") { "${it.key}:${it.value}" }).putInt("trackColor", trackColor)
+            .putString("glass", glass.entries.joinToString(",") { "${it.key}:${it.value}" })
             .putString("icon", icon)
             .putBoolean("showModel", showModel).putBoolean("showRam", showRam).putBoolean("showCpu", showCpu)
             .putBoolean("showAndroid", showAndroid).putBoolean("showRom", showRom)
@@ -123,6 +138,7 @@ object HomeConfig {
 }
 
 const val DEFAULT_RADIUS = 28
+const val DEFAULT_GLASS = 40
 
 /** Card ids in their default order. */
 val HOME_CARD_IDS = listOf("device", "quick", "recent", "favorites", "big", "cleanup")

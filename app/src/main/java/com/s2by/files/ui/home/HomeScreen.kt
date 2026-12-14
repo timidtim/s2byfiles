@@ -84,7 +84,7 @@ import com.s2by.files.core.bookmarks.BookmarkRepository
 import com.s2by.files.core.model.FileItem
 import com.s2by.files.core.trash.RecycleBin
 import com.s2by.files.ui.theme.GlassKind
-import com.s2by.files.ui.theme.glassBlur
+import com.s2by.files.ui.theme.glassBlurAmount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -304,8 +304,10 @@ internal fun GlassCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
-    val glass = modifier.glassBlur(shape, GlassKind.BARS)
-    val color = MaterialTheme.colorScheme.surfaceContainerHigh
+    // The card's own glass amount. It ignores the Appearance blur and transparency settings.
+    val strength = (if (look != null) HomeConfig.glass(look) else DEFAULT_GLASS) / 100f
+    val glass = modifier.glassBlurAmount(shape, strength)
+    val color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f - 0.45f * strength)
     val edit = LocalCardEdit.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val press = if (look != null || onClick != null) {
