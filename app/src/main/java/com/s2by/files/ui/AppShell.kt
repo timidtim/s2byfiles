@@ -136,6 +136,7 @@ import kotlinx.coroutines.launch
 sealed interface Route {
     data object Files : Route
     data object Settings : Route
+    data object HomeLook : Route
     data class Customize(val tab: ToolbarTab) : Route
     data object RecycleBin : Route
     data class Editor(val path: String) : Route
@@ -319,7 +320,7 @@ fun AppShell(
 
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
     BackHandler(
-        enabled = route == Route.Settings || route is Route.Customize || route == Route.RecycleBin || route is Route.Search || route is Route.ApkInfo ||
+        enabled = route == Route.Settings || route == Route.HomeLook || route is Route.Customize || route == Route.RecycleBin || route is Route.Search || route is Route.ApkInfo ||
             route == Route.ColorPicker,
     ) {
         stack.pop()
@@ -396,6 +397,10 @@ fun AppShell(
                     },
                     onOpenFile = { actions.openFile(it) },
                     onOpenTrash = { actions.push(Route.RecycleBin) },
+                    onCustomizeCard = { id ->
+                        com.s2by.files.ui.home.HomeConfig.focus = id
+                        stack.push(Route.HomeLook)
+                    },
                 ) else ExplorerScreen(
                     vm = vm,
                     onOpenFile = { openFile(it) },
@@ -531,6 +536,21 @@ private fun Screen(
                 activeFolder = explorer.activePane.path,
                 onBack = actions.pop,
                 onOpenVault = actions.openVault,
+            )
+        }
+        Route.HomeLook -> {
+            val s = rememberCoroutineScope()
+            val rootState by RootManager.state.collectAsStateWithLifecycle()
+            val explorer by vm.state.collectAsStateWithLifecycle()
+            SettingsScreen(
+                settings = settings,
+                repo = settingsRepo,
+                rootState = rootState,
+                onRootAccess = { v -> s.launch { settingsRepo.setRootAccess(v && RootManager.request()) } },
+                onOpenRecycleBin = { actions.push(Route.RecycleBin) },
+                activeFolder = explorer.activePane.path,
+                onBack = actions.pop,
+                startPage = SettingsPage.HOME_SCREEN,
             )
         }
         is Route.Customize -> {

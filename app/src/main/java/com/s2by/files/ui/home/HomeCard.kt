@@ -1,5 +1,10 @@
 package com.s2by.files.ui.home
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import android.os.StatFs
 import android.text.format.Formatter
 import androidx.compose.animation.core.Animatable
@@ -90,6 +95,9 @@ fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit)
     val track = if (HomeConfig.trackColor != 0) Color(HomeConfig.trackColor) else cs.onSurface.copy(alpha = 0.12f)
     val pct = if (total > 0L) (used * 100 / total).toInt() else 0
     val bars = HomeConfig.chart == "bar"
+    // The category breakdown is tucked away until the arrow is tapped.
+    var expanded by remember { mutableStateOf(false) }
+    val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "arrow")
 
     GlassCard(Modifier.fillMaxWidth(), onClick = onClick, radius = HomeConfig.radius("device").dp, look = "device") {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -98,6 +106,7 @@ fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (bars) {
                         Text("$pct%", style = MaterialTheme.typography.headlineMedium)
+                        androidx.compose.animation.AnimatedVisibility(expanded) {
                         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             segs.forEachIndexed { i, seg ->
                                 Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onCategory(i) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -117,6 +126,7 @@ fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit)
                                     )
                                 }
                             }
+                        }
                         }
                     } else {
                         Box(Modifier.fillMaxWidth(0.9f).aspectRatio(1f), contentAlignment = Alignment.Center) {
@@ -149,7 +159,7 @@ fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit)
                     )
                 }
             }
-            if (!bars) {
+            if (!bars) androidx.compose.animation.AnimatedVisibility(expanded) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     segs.forEachIndexed { i, seg ->
                         Row(
@@ -162,6 +172,14 @@ fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit)
                         }
                     }
                 }
+            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = if (expanded) "Hide categories" else "Show categories",
+                    tint = cs.onSurfaceVariant,
+                    modifier = Modifier.size(32.dp).clip(CircleShape).clickable { expanded = !expanded }.padding(2.dp).graphicsLayer { rotationZ = turn },
+                )
             }
         }
     }

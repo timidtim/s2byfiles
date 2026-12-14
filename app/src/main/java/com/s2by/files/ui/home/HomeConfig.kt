@@ -22,6 +22,8 @@ import kotlin.math.ceil
 
 /** Settings of the first home card (device info + storage chart). Kept in plain preferences; read and written from the UI thread. */
 object HomeConfig {
+    /** Card whose settings section Home settings should scroll to when opened by long-pressing a card. */
+    var focus: String? = null
     var chart by mutableStateOf("pie")
     var palette by mutableStateOf(0)
     /** Own colour per category (same order as [HOME_CATS]). 0 = use the palette. */

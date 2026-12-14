@@ -1,5 +1,7 @@
 package com.s2by.files.ui.home
 
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.combinedClickable
 import android.app.Activity
 import android.os.StatFs
 import android.text.format.Formatter
@@ -108,12 +110,13 @@ fun HomeScreen(
     onOpenFolder: (String) -> Unit,
     onOpenFile: (FileItem) -> Unit,
     onOpenTrash: () -> Unit,
+    onCustomizeCard: (String) -> Unit = {},
 ) {
     androidx.compose.runtime.SideEffect { com.s2by.files.core.util.PerfLog.recomposed("HomeScreen") }
     val context = LocalContext.current
     BackHandler(enabled = backEnabled) { (context as? Activity)?.finish() }
 
-    val recent by produceState<List<HomeFile>?>(null) { value = withContext(Dispatchers.IO) { HomeData.recent(context, 12) } }
+    val recent by produceState<List<HomeFile>?>(null) { value = withContext(Dispatchers.IO) { HomeData.recent(context, 4) } }
     val largest by produceState<List<HomeFile>?>(null) { value = withContext(Dispatchers.IO) { HomeData.largest(context, 4) } }
     val trashSize by produceState<Long?>(null, rootPath) {
         value = withContext(Dispatchers.IO) { runCatching { RecycleBin.forStorage(rootPath).totalSize() }.getOrDefault(0L) }
@@ -142,6 +145,7 @@ fun HomeScreen(
     }
 
     // Transparent so the app's custom background shows through and the glass cards have something to blur.
+    androidx.compose.runtime.CompositionLocalProvider(LocalCardEdit provides onCustomizeCard) {
     Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
@@ -169,14 +173,15 @@ fun HomeScreen(
                         }) { onOpenFolder(rootPath) } }
                     }
                     "quick" -> {
-                    item(key = "quick1") {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            for (q in QUICK_ACCESS.take(3)) Tile(q.label, q.icon, Modifier.weight(1f)) { onOpenFolder("$rootPath/${q.folder}") }
-                        }
-                    }
-                    item(key = "quick2") {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            for (q in QUICK_ACCESS.drop(3)) Tile(q.label, q.icon, Modifier.weight(1f)) { onOpenFolder("$rootPath/${q.folder}") }
+                    item(key = "quick") {
+                        GlassCard(Modifier.fillMaxWidth(), radius = HomeConfig.radius("quick").dp, look = "quick") {
+                            Column(Modifier.padding(8.dp)) {
+                                for (row in QUICK_ACCESS.chunked(3)) {
+                                    Row(Modifier.fillMaxWidth()) {
+                                        for (q in row) QuickCell(q.label, q.icon, Modifier.weight(1f)) { onOpenFolder("$rootPath/${q.folder}") }
+                                    }
+                                }
+                            }
                         }
                     }
                     }
@@ -188,10 +193,14 @@ fun HomeScreen(
                             when {
                                 list == null -> Empty("")
                                 list.isEmpty() -> Empty("Nothing yet")
-                                else -> LazyRow(
-                                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) { items(list, key = { it.path }) { RecentTile(it) { open(it) } } }
+                                else -> Row(
+                                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    val shown = list.take(4)
+                                    for (f in shown) RecentTile(f, Modifier.weight(1f)) { open(f) }
+                                    repeat(4 - shown.size) { Spacer(Modifier.weight(1f)) }
+                                }
                             }
                         }
                     }
@@ -278,9 +287,14 @@ fun HomeScreen(
             }
         }
     }
+    }
 }
 
+/** Long-pressing a card asks to open its section of the Home screen settings. */
+internal val LocalCardEdit = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Unit> { {} }
+
 /** A card that shows the app background blurred behind it, following the bar blur slider. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun GlassCard(
     modifier: Modifier = Modifier,
@@ -292,16 +306,23 @@ internal fun GlassCard(
     val shape = RoundedCornerShape(radius)
     val glass = modifier.glassBlur(shape, GlassKind.BARS)
     val color = MaterialTheme.colorScheme.surfaceContainerHigh
-    val inner: @Composable () -> Unit = {
-        Box(propagateMinConstraints = true) {
+    val edit = LocalCardEdit.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val press = if (look != null || onClick != null) {
+        Modifier.combinedClickable(
+            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+            indication = if (onClick != null) androidx.compose.material3.ripple() else null,
+            onClick = { onClick?.invoke() },
+            onLongClick = if (look != null) { { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); edit(look) } } else null,
+        )
+    } else {
+        Modifier
+    }
+    Surface(shape = shape, color = color, modifier = glass) {
+        Box(press, propagateMinConstraints = true) {
             if (look != null) CardBackground(look, Modifier.matchParentSize())
             Column(content = content)
         }
-    }
-    if (onClick != null) {
-        Surface(onClick = onClick, shape = shape, color = color, modifier = glass) { inner() }
-    } else {
-        Surface(shape = shape, color = color, modifier = glass) { inner() }
     }
 }
 
@@ -340,11 +361,11 @@ internal fun Empty(text: String) {
 }
 
 @Composable
-private fun RecentTile(file: HomeFile, onClick: () -> Unit) {
+private fun RecentTile(file: HomeFile, modifier: Modifier, onClick: () -> Unit) {
     val picture = file.mime.startsWith("image/") || file.mime.startsWith("video/")
-    Column(Modifier.width(88.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
-            Modifier.size(88.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
             if (picture) {
@@ -358,15 +379,13 @@ private fun RecentTile(file: HomeFile, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Tile(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    GlassCard(modifier, onClick = onClick, radius = HomeConfig.radius("quick").dp, look = "quick") {
-        Column(
-            Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        }
+private fun QuickCell(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }

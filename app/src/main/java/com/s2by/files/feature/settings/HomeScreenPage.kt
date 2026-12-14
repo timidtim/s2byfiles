@@ -1,5 +1,10 @@
 package com.s2by.files.feature.settings
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.LaunchedEffect
 import android.content.Intent
 import android.provider.Settings
 import com.s2by.files.ui.home.CardLook
@@ -115,7 +120,15 @@ fun HomeScreenPage(back: () -> Unit) {
     val colors = homeColors(cs, HomeConfig.palette, HomeConfig.catColors)
     val trackNow = if (HomeConfig.trackColor != 0) Color(HomeConfig.trackColor) else cs.onSurface.copy(alpha = 0.12f)
 
-    SettingsPageScaffold(title = "Home screen", onBack = back) {
+    val scroll = rememberScrollState()
+    val sectionY = remember { mutableMapOf<String, Int>() }
+    LaunchedEffect(Unit) {
+        val id = HomeConfig.focus ?: return@LaunchedEffect
+        HomeConfig.focus = null
+        repeat(3) { withFrameNanos { } }
+        sectionY[id]?.let { scroll.scrollTo(it) }
+    }
+    SettingsPageScaffold(title = "Home screen", onBack = back, scrollState = scroll) {
         SettingsGroup(title = "General") {
             switch("Open the app on Home", HomeConfig.startOnHome, { HomeConfig.startOnHome = it; HomeConfig.save(context) })
             link(
@@ -127,6 +140,7 @@ fun HomeScreenPage(back: () -> Unit) {
             }
             link("Rescan storage", summary = "Clears the last scan; run it again from Cleanup", chevron = false) { ScanState.invalidate() }
         }
+        Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["device"] = it.positionInParent().y.toInt() })
         SettingsGroup(title = "Card 1 · Device and storage") {
             switch("Show card", "device" !in HomeConfig.hidden, { HomeConfig.setShown(context, "device", it) })
             layoutOf(context, "device", bgActions)
@@ -179,22 +193,27 @@ fun HomeScreenPage(back: () -> Unit) {
                 )
             }
         }
+        Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["quick"] = it.positionInParent().y.toInt() })
         SettingsGroup(title = "Card 2 · Quick folders") {
             switch("Show card", "quick" !in HomeConfig.hidden, { HomeConfig.setShown(context, "quick", it) })
             layoutOf(context, "quick", bgActions)
         }
+        Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["recent"] = it.positionInParent().y.toInt() })
         SettingsGroup(title = "Card 3 · Recent") {
             switch("Show card", "recent" !in HomeConfig.hidden, { HomeConfig.setShown(context, "recent", it) })
             layoutOf(context, "recent", bgActions)
         }
+        Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["favorites"] = it.positionInParent().y.toInt() })
         SettingsGroup(title = "Card 4 · Favorites") {
             switch("Show card", "favorites" !in HomeConfig.hidden, { HomeConfig.setShown(context, "favorites", it) })
             layoutOf(context, "favorites", bgActions)
         }
+        Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["big"] = it.positionInParent().y.toInt() })
         SettingsGroup(title = "Card 5 · Biggest files and trash") {
             switch("Show card", "big" !in HomeConfig.hidden, { HomeConfig.setShown(context, "big", it) })
             layoutOf(context, "big", bgActions)
         }
+        Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["cleanup"] = it.positionInParent().y.toInt() })
         SettingsGroup(title = "Card 6 \u00B7 Cleanup") {
             switch("Show card", "cleanup" !in HomeConfig.hidden, { HomeConfig.setShown(context, "cleanup", it) })
             layoutOf(context, "cleanup", bgActions)
