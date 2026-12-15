@@ -305,9 +305,18 @@ internal fun GlassCard(
 ) {
     val shape = RoundedCornerShape(radius)
     // The card's own glass amount. It ignores the Appearance blur and transparency settings.
-    val strength = (if (look != null) HomeConfig.glass(look) else DEFAULT_GLASS) / 100f
+    val cardLook = if (look != null) HomeConfig.look(look) else null
+    // A card without a picture is frosted by its Background blur slider: 0 is fully clear, more is more frosted.
+    // A card with a picture keeps the Glass slider, where 0 is a solid card.
+    val frosted = cardLook != null && cardLook.image.isEmpty()
+    val strength = when {
+        frosted -> (cardLook!!.blur / 40f).coerceIn(0f, 1f)
+        look != null -> HomeConfig.glass(look) / 100f
+        else -> DEFAULT_GLASS / 100f
+    }
     val glass = modifier.glassBlurAmount(shape, strength)
-    val color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f - 0.45f * strength)
+    val fill = if (frosted) 0.55f * strength else 1f - 0.45f * strength
+    val color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = fill)
     val edit = LocalCardEdit.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val press = if (look != null || onClick != null) {
