@@ -60,6 +60,12 @@ object HomeConfig {
         save(c)
     }
 
+    /** One corner radius for every card. */
+    fun setAllRadii(c: Context, dp: Int) {
+        radii = listOf("device", "quick", "recent", "favorites", "big", "cleanup").associateWith { dp }
+        save(c)
+    }
+
     fun setRadius(c: Context, id: String, dp: Int) {
         radii = radii + (id to dp)
         save(c)

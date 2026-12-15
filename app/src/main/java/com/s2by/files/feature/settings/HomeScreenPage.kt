@@ -129,6 +129,19 @@ fun HomeScreenPage(back: () -> Unit) {
         sectionY[id]?.let { scroll.scrollTo(it) }
     }
     SettingsPageScaffold(title = "Home screen", onBack = back, scrollState = scroll) {
+        SettingsGroup(title = "Order") {
+            custom { CardOrderEditor(context) }
+        }
+        SettingsGroup(title = "All cards") {
+            slider(
+                title = "Corner radius",
+                value = HomeConfig.radius("device").toFloat(),
+                range = 0f..40f,
+                steps = 39,
+                valueLabel = { "${it.toInt()} dp" },
+                onChange = { HomeConfig.setAllRadii(context, it.toInt()) },
+            )
+        }
         SettingsGroup(title = "General") {
             switch("Open the app on Home", HomeConfig.startOnHome, { HomeConfig.startOnHome = it; HomeConfig.save(context) })
             link(
@@ -217,9 +230,6 @@ fun HomeScreenPage(back: () -> Unit) {
         SettingsGroup(title = "Card 6 \u00B7 Cleanup") {
             switch("Show card", "cleanup" !in HomeConfig.hidden, { HomeConfig.setShown(context, "cleanup", it) })
             layoutOf(context, "cleanup", bgActions)
-        }
-        SettingsGroup(title = "Order") {
-            custom { CardOrderEditor(context) }
         }
     }
 
