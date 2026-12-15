@@ -11,7 +11,30 @@ class StorageSplit(val images: Long, val video: Long, val audio: Long, val docs:
 
 class HomeFile(val path: String, val name: String, val size: Long, val modified: Long, val mime: String)
 
+/** The groups on the Home categories card. [folder] is where that kind of file usually lives. */
+enum class HomeKind(val label: String, val folder: String?) {
+    IMAGES("Images", "Pictures"),
+    VIDEOS("Videos", "Movies"),
+    MUSIC("Music", "Music"),
+    DOCS("Documents", "Documents"),
+    APKS("APKs", "Download"),
+    RECENT("Recent files", null),
+}
+
 object HomeData {
+
+    /** Short names for the media index columns (a Java interface cannot be used as a value). */
+    private object Col {
+        const val DATA = MediaStore.Files.FileColumns.DATA
+        const val SIZE = MediaStore.Files.FileColumns.SIZE
+        const val DATE_MODIFIED = MediaStore.Files.FileColumns.DATE_MODIFIED
+        const val MIME_TYPE = MediaStore.Files.FileColumns.MIME_TYPE
+        const val MEDIA_TYPE = MediaStore.Files.FileColumns.MEDIA_TYPE
+        const val MEDIA_TYPE_NONE = MediaStore.Files.FileColumns.MEDIA_TYPE_NONE
+        const val MEDIA_TYPE_IMAGE = MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
+        const val MEDIA_TYPE_AUDIO = MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO
+        const val MEDIA_TYPE_VIDEO = MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+    }
 
     /** The last result, so the home screen can draw straight away when it is shown again. */
     @Volatile var last: StorageSplit? = null
@@ -43,6 +66,32 @@ object HomeData {
         }
         StorageSplit(img, vid, aud, doc, app).also { last = it }
     }.getOrDefault(StorageSplit(0, 0, 0, 0, 0))
+
+    /** Every file of one kind on the device, newest first. Reads the media index, so it is quick even for thousands of files. */
+    fun category(context: Context, kind: HomeKind): List<ScanFile> = runCatching {
+        val c = Col
+        val noise = "${c.SIZE} > 0 AND ${c.DATA} NOT LIKE '%/.%' AND ${c.DATA} NOT LIKE '%/Android/data/%' AND ${c.DATA} NOT LIKE '%/Android/obb/%'"
+        val kindWhere = when (kind) {
+            HomeKind.IMAGES -> "${c.MEDIA_TYPE} = ${c.MEDIA_TYPE_IMAGE}"
+            HomeKind.VIDEOS -> "${c.MEDIA_TYPE} = ${c.MEDIA_TYPE_VIDEO}"
+            HomeKind.MUSIC -> "${c.MEDIA_TYPE} = ${c.MEDIA_TYPE_AUDIO}"
+            HomeKind.APKS -> "(${c.MIME_TYPE} = 'application/vnd.android.package-archive' OR ${c.DATA} LIKE '%.apk')"
+            HomeKind.DOCS -> "(${c.MEDIA_TYPE} = ${c.MEDIA_TYPE_NONE} AND (${c.MIME_TYPE} LIKE 'text/%' OR " +
+                DOC_MIMES.joinToString(" OR ") { "${c.MIME_TYPE} LIKE '%$it%'" } + "))"
+            HomeKind.RECENT -> "${c.MIME_TYPE} IS NOT NULL"
+        }
+        val limit = if (kind == HomeKind.RECENT) 500 else Int.MAX_VALUE
+        val proj = arrayOf(c.DATA, c.SIZE, c.DATE_MODIFIED)
+        val out = ArrayList<ScanFile>()
+        context.contentResolver.query(FILES, proj, "$kindWhere AND $noise", null, "${c.DATE_MODIFIED} DESC")?.use {
+            while (it.moveToNext() && out.size < limit) {
+                val path = it.getString(0) ?: continue
+                if (!File(path).isFile) continue
+                out += ScanFile(path, it.getLong(1), it.getLong(2) * 1000L)
+            }
+        }
+        out
+    }.getOrDefault(emptyList())
 
     fun recent(context: Context, count: Int): List<HomeFile> = query(context, MediaStore.Files.FileColumns.DATE_MODIFIED, count)
 

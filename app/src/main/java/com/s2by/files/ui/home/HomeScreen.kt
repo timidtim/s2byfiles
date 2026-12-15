@@ -41,6 +41,8 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Movie
@@ -89,18 +91,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private class QuickItem(val label: String, val icon: ImageVector, val folder: String)
+private class QuickItem(val label: String, val icon: ImageVector, val kind: HomeKind)
 
 private val QUICK_ACCESS = listOf(
-    QuickItem("Downloads", Icons.Rounded.Download, "Download"),
-    QuickItem("Images", Icons.Rounded.Image, "Pictures"),
-    QuickItem("Camera", Icons.Rounded.CameraAlt, "DCIM"),
-    QuickItem("Movies", Icons.Rounded.Movie, "Movies"),
-    QuickItem("Music", Icons.Rounded.MusicNote, "Music"),
-    QuickItem("Documents", Icons.Rounded.Description, "Documents"),
+    QuickItem("Images", Icons.Rounded.Image, HomeKind.IMAGES),
+    QuickItem("Videos", Icons.Rounded.Movie, HomeKind.VIDEOS),
+    QuickItem("Music", Icons.Rounded.MusicNote, HomeKind.MUSIC),
+    QuickItem("Docs", Icons.Rounded.Description, HomeKind.DOCS),
+    QuickItem("APKs", Icons.Rounded.Android, HomeKind.APKS),
+    QuickItem("Recents", Icons.Rounded.History, HomeKind.RECENT),
 )
 
-/** The home dashboard: storage ring, quick folders, recent files, favorites, biggest files and trash. */
+/** The home dashboard: storage ring, file categories, recent files, favorites, biggest files and trash. */
 @Composable
 fun HomeScreen(
     rootPath: String,
@@ -131,6 +133,18 @@ fun HomeScreen(
     var list by remember { mutableStateOf<ListSpec?>(null) }
     val scope = rememberCoroutineScope()
     val scan = ScanState.result
+    // The categories card: every file of that kind, read from the media index.
+    var loadingKind by remember { mutableStateOf<HomeKind?>(null) }
+    fun openKind(k: HomeKind) {
+        if (loadingKind != null) return
+        loadingKind = k
+        scope.launch {
+            val files = withContext(Dispatchers.IO) { HomeData.category(context, k) }
+            val dir = k.folder?.let { File(rootPath, it) }?.takeIf { it.isDirectory }?.path
+            list = ListSpec(k.label, files = files, count = files.size, totalBytes = files.sumOf { it.size }, folder = dir, sortable = true)
+            loadingKind = null
+        }
+    }
     // A category was tapped before any scan existed: scan now, then open it.
     var wantCat by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(wantCat, scan) {
@@ -178,7 +192,7 @@ fun HomeScreen(
                             Column(Modifier.padding(8.dp)) {
                                 for (row in QUICK_ACCESS.chunked(3)) {
                                     Row(Modifier.fillMaxWidth()) {
-                                        for (q in row) QuickCell(q.label, q.icon, Modifier.weight(1f)) { onOpenFolder("$rootPath/${q.folder}") }
+                                        for (q in row) QuickCell(q.label, q.icon, Modifier.weight(1f), busy = loadingKind == q.kind) { openKind(q.kind) }
                                     }
                                 }
                             }
@@ -390,13 +404,14 @@ private fun RecentTile(file: HomeFile, modifier: Modifier, onClick: () -> Unit) 
 }
 
 @Composable
-private fun QuickCell(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+private fun QuickCell(label: String, icon: ImageVector, modifier: Modifier, busy: Boolean = false, onClick: () -> Unit) {
     Column(
         modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+        if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
+        else Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
         Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }

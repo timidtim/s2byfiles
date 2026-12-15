@@ -24,14 +24,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +44,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -69,7 +77,35 @@ class ListSpec(
     val count: Int? = null,
     val totalBytes: Long? = null,
     val note: String? = null,
+    /** The folder this kind of file usually lives in; shows an open-folder button. */
+    val folder: String? = null,
+    /** Shows a sort menu. */
+    val sortable: Boolean = false,
 )
+
+/** A set of paths that is cheap to test and change for tens of thousands of files, and still updates the screen. */
+private class PathSet {
+    private val items = HashSet<String>()
+    private var version by mutableIntStateOf(0)
+    val stamp: Int get() = version
+    val size: Int get() { version; return items.size }
+    fun isNotEmpty(): Boolean { version; return items.isNotEmpty() }
+    operator fun contains(p: String): Boolean { version; return p in items }
+    fun add(p: String) { if (items.add(p)) version++ }
+    fun remove(p: String) { if (items.remove(p)) version++ }
+    fun addAll(c: Collection<String>) { items.addAll(c); version++ }
+    fun clear() { if (items.isNotEmpty()) { items.clear(); version++ } }
+    fun toList(): List<String> { version; return items.toList() }
+    fun sumOf(f: (String) -> Long): Long { version; var t = 0L; for (p in items) t += f(p); return t }
+}
+
+private fun sortFiles(f: List<ScanFile>, mode: Int): List<ScanFile> = when (mode) {
+    1 -> f.sortedBy { it.modified }
+    2 -> f.sortedByDescending { it.size }
+    3 -> f.sortedBy { File(it.path).name.lowercase() }
+    else -> f.sortedByDescending { it.modified }
+}
+
 
 private val PICTURE_EXT = setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "avif", "mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v")
 
@@ -96,17 +132,23 @@ fun HomeListScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val cs = MaterialTheme.colorScheme
-    val removed = remember { mutableStateListOf<String>() }
-    val selected = remember { mutableStateListOf<String>() }
+    val removed = remember { PathSet() }
+    val selected = remember { PathSet() }
+    var sort by remember { mutableIntStateOf(0) }
+    var sortMenu by remember { mutableStateOf(false) }
     BackHandler { if (selected.isNotEmpty()) selected.clear() else onBack() }
 
-    val files = spec.files.filter { it.path !in removed }
+    val base = remember(spec, sort) { if (spec.sortable) sortFiles(spec.files, sort) else spec.files }
+    val files = remember(base, removed.stamp) { base.filter { it.path !in removed } }
     val groups = spec.groups?.map { g -> g.filter { it.path !in removed } }?.filter { it.size >= 2 }
     val folders = spec.folders?.filter { it !in removed }
-    val sizeOf = HashMap<String, Long>().also { m ->
-        spec.files.forEach { m[it.path] = it.size }
-        spec.groups?.forEach { g -> g.forEach { m[it.path] = it.size } }
+    val sizeOf = remember(spec) {
+        HashMap<String, Long>().also { m ->
+            spec.files.forEach { m[it.path] = it.size }
+            spec.groups?.forEach { g -> g.forEach { m[it.path] = it.size } }
+        }
     }
+    val plain = groups == null && folders == null && spec.apps == null
     val selectedBytes = selected.sumOf { sizeOf[it] ?: 0L }
 
     fun toggle(path: String) { if (path in selected) selected.remove(path) else selected.add(path) }
@@ -148,6 +190,26 @@ fun HomeListScreen(
                 Column(Modifier.weight(1f)) {
                     Text(spec.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(subtitle, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                }
+                if (plain && files.isNotEmpty()) {
+                    IconButton(onClick = {
+                        if (selected.size >= files.size) selected.clear() else selected.addAll(files.map { it.path })
+                    }) { Icon(Icons.Rounded.SelectAll, contentDescription = "Select all") }
+                    if (spec.sortable) Box {
+                        IconButton(onClick = { sortMenu = true }) { Icon(Icons.Rounded.SortByAlpha, contentDescription = "Sort") }
+                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                            listOf("Newest", "Oldest", "Largest", "Name").forEachIndexed { i, label ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = { sort = i; sortMenu = false },
+                                    leadingIcon = if (sort == i) ({ Icon(Icons.Rounded.Check, contentDescription = null) }) else null,
+                                )
+                            }
+                        }
+                    }
+                    spec.folder?.let { dir ->
+                        IconButton(onClick = { onOpenFolder(dir) }) { Icon(Icons.Rounded.FolderOpen, contentDescription = "Open folder") }
+                    }
                 }
                 if (groups != null) TextButton(onClick = {
                     selected.clear()
@@ -215,6 +277,7 @@ fun HomeListScreen(
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.weight(1f),
                     )
+                    if (plain) TextButton(onClick = { selected.addAll(files.map { it.path }) }) { Text("All") }
                     TextButton(onClick = { selected.clear() }) { Text("Clear") }
                     Button(onClick = { deleteSelected() }) { Text(if (spec.folders != null) "Delete" else "Move to trash") }
                 }

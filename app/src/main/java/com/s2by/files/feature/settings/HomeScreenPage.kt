@@ -207,7 +207,7 @@ fun HomeScreenPage(back: () -> Unit) {
             }
         }
         Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["quick"] = it.positionInParent().y.toInt() })
-        SettingsGroup(title = "Card 2 · Quick folders") {
+        SettingsGroup(title = "Card 2 · Categories") {
             switch("Show card", "quick" !in HomeConfig.hidden, { HomeConfig.setShown(context, "quick", it) })
             layoutOf(context, "quick", bgActions)
         }
@@ -316,7 +316,7 @@ private fun SettingsGroupScope.layoutOf(context: android.content.Context, id: St
 
 private val CARD_NAMES = mapOf(
     "device" to "Device and storage",
-    "quick" to "Quick folders",
+    "quick" to "Categories",
     "recent" to "Recent",
     "favorites" to "Favorites",
     "big" to "Biggest files and trash",
