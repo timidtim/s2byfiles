@@ -1,6 +1,7 @@
 package com.s2by.files.feature.editor
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Typeface
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -10,6 +11,7 @@ import android.view.ViewConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import com.s2by.files.core.util.PerfLog
 import io.github.rosemoe.sora.widget.CodeEditor
 import kotlin.math.abs
 import kotlin.math.exp
@@ -31,6 +33,25 @@ private class FlingCodeEditor(context: Context) : CodeEditor(context) {
     private var fakeDownTime = 0L
     private var fakeX = 0f
     private var fakeY = 0f
+    private var moves = 0
+    private var frames = 0
+
+    private fun log(msg: String) {
+        if (PerfLog.detailed) PerfLog.i("editor", msg)
+    }
+
+    init {
+        log("editor view created")
+    }
+
+    /** Times every draw of the editor, so a slow screen shows up as a number. */
+    override fun draw(canvas: Canvas) {
+        val t = SystemClock.elapsedRealtime()
+        super.draw(canvas)
+        val ms = SystemClock.elapsedRealtime() - t
+        PerfLog.stat("editorDraw", ms)
+        if (ms >= 25) log("slow draw ${ms}ms")
+    }
 
     private fun feed(action: Int, x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
@@ -55,8 +76,12 @@ private class FlingCodeEditor(context: Context) : CodeEditor(context) {
                 startX = event.x
                 startY = event.y
                 startTime = event.eventTime
+                moves = 0
+                log("touch down x=${event.x.toInt()} y=${event.y.toInt()}")
             }
+            MotionEvent.ACTION_MOVE -> moves++
             MotionEvent.ACTION_CANCEL -> {
+                log("touch CANCEL after $moves moves, ${event.eventTime - startTime}ms (something took the gesture away)")
                 tracker?.recycle()
                 tracker = null
             }
@@ -75,9 +100,13 @@ private class FlingCodeEditor(context: Context) : CodeEditor(context) {
                 val moved = abs(event.y - startY)
                 val quick = event.eventTime - startTime < 700
                 val vertical = abs(vy) > abs(vx) * 1.5f
-                if (quick && vertical && moved > slop * 3 && abs(vy) > config.scaledMinimumFlingVelocity * 3) {
-                    startFling(event.x, event.y, vy)
-                }
+                val fast = abs(vy) > config.scaledMinimumFlingVelocity * 3
+                val go = quick && vertical && moved > slop * 3 && fast
+                log(
+                    "touch up moves=$moves moved=${moved.toInt()}px time=${event.eventTime - startTime}ms vy=${vy.toInt()} vx=${vx.toInt()} " +
+                        if (go) "-> fling" else "-> no fling (quick=$quick vertical=$vertical far=${moved > slop * 3} fast=$fast)",
+                )
+                if (go) startFling(event.x, event.y, vy)
             }
         }
         return handled
@@ -90,6 +119,8 @@ private class FlingCodeEditor(context: Context) : CodeEditor(context) {
         fakeDownTime = SystemClock.uptimeMillis()
         fakeX = x
         fakeY = y
+        frames = 0
+        log("fling start speed=${speed.toInt()}")
         feed(MotionEvent.ACTION_DOWN, fakeX, fakeY)
         fakeY += sign * slop * 2f
         feed(MotionEvent.ACTION_MOVE, fakeX, fakeY)
@@ -102,7 +133,9 @@ private class FlingCodeEditor(context: Context) : CodeEditor(context) {
                 fakeY += sign * speed * dt
                 speed *= exp(-3.2f * dt)
                 feed(MotionEvent.ACTION_MOVE, fakeX, fakeY)
+                frames++
                 if (speed < 40f) {
+                    log("fling end after $frames frames, ${(fakeY - y).toInt()}px")
                     running = null
                     feed(MotionEvent.ACTION_UP, fakeX, fakeY)
                 } else {
