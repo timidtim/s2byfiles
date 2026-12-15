@@ -33,6 +33,7 @@ class StrataApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         PerfLog.init(this)
         com.s2by.files.ui.ControlStyle.load(this)
+        com.s2by.files.ui.IconStyles.load(this)
         AppLocales.install(this)
         Formatters.locale = resources.configuration.locales[0]
         Vault.init(filesDir, cacheDir)

@@ -395,6 +395,10 @@ private fun AppearanceMain(settings: StrataSettings, act: SettingsActions, onBac
                 }
             }
         }
+        SettingsGroup("Icons") {
+            custom(title = "Presets", summary = "A look for every icon at once, or a random one") { IconPresetControls() }
+            custom(title = "Edit icons", summary = "Tap an icon to change its colour, background colour and shape") { IconStyleGrid() }
+        }
         SettingsGroup(stringResource(R.string.settings_group_motion)) {
             choice(tr(R.string.settings_animations), MotionStyle.entries, a.motion, { tr(it.label) }, { m -> act.appearance { it.copy(motion = m) } }, icon = Icons.Rounded.Animation)
             switch(tr(R.string.settings_haptics), a.haptics, { v -> act.appearance { it.copy(haptics = v) } }, summary = tr(R.string.settings_haptics_summary), icon = Icons.Rounded.Vibration)

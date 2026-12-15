@@ -476,12 +476,15 @@ private fun DrawerGroup(links: List<DrawerLink>, shape: RoundedPolygon, modifier
                 shapes = ListItemDefaults.segmentedShapes(i, links.size),
                 colors = ListItemDefaults.segmentedColors(containerColor = colors.surfaceBright),
                 leadingContent = {
-                    Box(
-                        Modifier.size(36.dp).clip(shape.toShape()).background(colors.secondaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(link.icon, contentDescription = null, tint = colors.onSecondaryContainer, modifier = Modifier.size(20.dp))
-                    }
+                    com.s2by.files.ui.StyledIcon(
+                        com.s2by.files.ui.IconStyles.keyOf("drawer", link.icon),
+                        link.icon,
+                        colors.secondaryContainer,
+                        colors.onSecondaryContainer,
+                        shape.toShape(),
+                        36.dp,
+                        20.dp,
+                    )
                 },
             ) {
                 Text(link.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -505,21 +508,17 @@ private fun VaultCard(onClick: () -> Unit, modifier: Modifier) {
         modifier = modifier.fillMaxWidth().testTag("drawer-vault"),
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .graphicsLayer { rotationZ = turn * 45f }
-                    .clip(MaterialShapes.Cookie7Sided.toShape())
-                    .background(MaterialTheme.colorScheme.tertiary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (open) Icons.Rounded.LockOpen else Icons.Rounded.EnhancedEncryption,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onTertiary,
-                    modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = -turn * 45f },
-                )
-            }
+            com.s2by.files.ui.StyledIcon(
+                "drawer.vault",
+                if (open) Icons.Rounded.LockOpen else Icons.Rounded.EnhancedEncryption,
+                MaterialTheme.colorScheme.tertiary,
+                MaterialTheme.colorScheme.onTertiary,
+                MaterialShapes.Cookie7Sided.toShape(),
+                44.dp,
+                22.dp,
+                modifier = Modifier.graphicsLayer { rotationZ = turn * 45f },
+                iconModifier = Modifier.graphicsLayer { rotationZ = -turn * 45f },
+            )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.vault_drawer), style = MaterialTheme.typography.titleMediumEmphasized)
@@ -556,7 +555,15 @@ private fun FooterButton(label: String, icon: ImageVector, leading: Boolean, mod
         modifier = modifier.heightIn(min = 60.dp),
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        com.s2by.files.ui.StyledIcon(
+            com.s2by.files.ui.IconStyles.keyOf("drawer", icon),
+            icon,
+            Color.Unspecified,
+            androidx.compose.material3.LocalContentColor.current,
+            CircleShape,
+            30.dp,
+            20.dp,
+        )
         Spacer(Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

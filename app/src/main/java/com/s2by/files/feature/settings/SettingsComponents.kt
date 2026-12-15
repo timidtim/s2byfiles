@@ -91,12 +91,7 @@ private fun Tint.colors(): Pair<Color, Color> {
 @Composable
 fun SettingIcon(icon: ImageVector, tint: Tint = Tint.SECONDARY, size: Int = 40) {
     val (container, content) = tint.colors()
-    Box(
-        Modifier.size(size.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(container),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size((size * 0.55f).dp))
-    }
+    com.s2by.files.ui.StyledIcon(icon.name, icon, container, content, com.s2by.files.ui.iconShape(0), size.dp, (size * 0.55f).dp)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
