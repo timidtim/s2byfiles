@@ -384,7 +384,9 @@ fun AppShell(
             }
         },
     ) {
-        Box(Modifier.fillMaxSize().drawerEdgeOnly()) {
+        // The edge-only drawer swipe is only for the file screen (where the drawer is enabled). Everywhere else it
+        // would grab any slightly sideways swipe and cancel it, which is what stopped the code editor scrolling.
+        Box(Modifier.fillMaxSize().then(if (route == Route.Files) Modifier.drawerEdgeOnly() else Modifier)) {
             Box(if (route != Route.Files) Modifier.clearAndSetSemantics { } else Modifier) {
                 if (showHome) HomeScreen(
                     rootPath = root,
