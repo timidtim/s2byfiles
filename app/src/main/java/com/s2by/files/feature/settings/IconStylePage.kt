@@ -100,10 +100,31 @@ private fun rememberIconEntries(): List<IconEntry> {
 fun IconPresetControls() {
     val context = LocalContext.current
     val keys = rememberIconEntries().map { it.key }
+    var allPick by remember { mutableIntStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IconPresets.names.forEach { name ->
                 AssistChip(onClick = { IconStyles.setAll(context, IconPresets.build(name, keys)) }, label = { Text(name) })
+            }
+        }
+        Text("Same for every icon", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { allPick = 1 }, modifier = Modifier.weight(1f)) {
+                Text("Icon colour", maxLines = 1)
+            }
+            OutlinedButton(onClick = { allPick = 2 }, modifier = Modifier.weight(1f)) {
+                Text("Background", maxLines = 1)
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (i in 0 until ICON_SHAPE_COUNT) {
+                Box(
+                    Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+                        .clickable { applyToAll(context, keys) { it.copy(shape = i) } },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.size(30.dp).clip(iconShape(i)).background(MaterialTheme.colorScheme.onSurfaceVariant))
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -114,6 +135,26 @@ fun IconPresetControls() {
             TextButton(onClick = { IconStyles.setAll(context, emptyMap()) }) { Text("Reset all") }
         }
     }
+    if (allPick != 0) {
+        ColorPickerDialog(
+            initial = 0xFF6750A4.toInt(),
+            title = if (allPick == 1) "Icon colour for all" else "Background for all",
+            onPick = { picked ->
+                val which = allPick
+                allPick = 0
+                val argb = picked or (0xFF shl 24)
+                applyToAll(context, keys) { if (which == 1) it.copy(fg = argb) else it.copy(bg = argb) }
+            },
+            onDismiss = { allPick = 0 },
+        )
+    }
+}
+
+/** Changes one part of every icon's style and leaves the rest as it was. */
+private fun applyToAll(context: android.content.Context, keys: List<String>, change: (IconStyles.Style) -> IconStyles.Style) {
+    val next = LinkedHashMap(IconStyles.styles)
+    for (k in keys) next[k] = change(IconStyles.styles[k] ?: IconStyles.Style())
+    IconStyles.setAll(context, next)
 }
 
 /** Every icon as a tile; tap one to change it. */

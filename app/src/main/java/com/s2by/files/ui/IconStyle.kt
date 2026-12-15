@@ -34,6 +34,7 @@ import kotlin.random.Random
 object IconStyles {
     class Style(val fg: Int = 0, val bg: Int = 0, val shape: Int = -1) {
         val isDefault: Boolean get() = fg == 0 && bg == 0 && shape < 0
+        fun copy(fg: Int = this.fg, bg: Int = this.bg, shape: Int = this.shape) = Style(fg, bg, shape)
     }
 
     private const val PREFS = "icons"
