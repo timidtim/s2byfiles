@@ -25,7 +25,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -136,7 +136,7 @@ fun SplitInstallDialog(
                             stringResource(if ((s.install as InstallPhase.Installing).viaRoot) R.string.apk_installing_root else R.string.apk_waiting_installer),
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
                     }
                 }
                 Row(

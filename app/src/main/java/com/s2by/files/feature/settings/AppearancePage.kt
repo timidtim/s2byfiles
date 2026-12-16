@@ -381,6 +381,10 @@ private fun AppearanceMain(settings: StrataSettings, act: SettingsActions, onBac
                 androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     StyleChips(ControlStyle.SLIDERS, ControlStyle.slider) { ControlStyle.setSlider(context, it) }
                     com.s2by.files.ui.AppSlider(value = demo, onValueChange = { demo = it })
+                    ControlColorRow(
+                        "Bar" to ControlStyle.sliderBar, { ControlStyle.setSliderBar(context, it) },
+                        "Handle" to ControlStyle.sliderHandle, { ControlStyle.setSliderHandle(context, it) },
+                    )
                 }
             }
             custom(title = "Switch style") {
@@ -392,6 +396,10 @@ private fun AppearanceMain(settings: StrataSettings, act: SettingsActions, onBac
                         com.s2by.files.ui.AppSwitch(demoA, { demoA = it })
                         com.s2by.files.ui.AppSwitch(demoB, { demoB = it })
                     }
+                    ControlColorRow(
+                        "Fill" to ControlStyle.switchFill, { ControlStyle.setSwitchFill(context, it) },
+                        "Circle" to ControlStyle.switchKnob, { ControlStyle.setSwitchKnob(context, it) },
+                    )
                 }
             }
         }
@@ -724,5 +732,42 @@ fun ThemePreview(settings: StrataSettings, compact: Boolean = false) {
 private fun StyleChips(names: List<String>, selected: Int, onPick: (Int) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         names.forEachIndexed { i, n -> FilterChip(selected == i, { onPick(i) }, { Text(n) }) }
+    }
+}
+
+/** Two colour buttons side by side, with one Reset for both. A colour of 0 means "use the theme". */
+@Composable
+private fun ControlColorRow(
+    first: Pair<String, Int>,
+    onFirst: (Int) -> Unit,
+    second: Pair<String, Int>,
+    onSecond: (Int) -> Unit,
+) {
+    var picking by remember { mutableStateOf(0) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        for ((i, item) in listOf(first, second).withIndex()) {
+            androidx.compose.material3.OutlinedButton(onClick = { picking = i + 1 }, modifier = Modifier.weight(1f)) {
+                Box(
+                    Modifier.size(18.dp).clip(CircleShape)
+                        .background(if (item.second != 0) Color(item.second) else MaterialTheme.colorScheme.surfaceVariant)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                )
+                Text(item.first, modifier = Modifier.padding(start = 8.dp), maxLines = 1)
+            }
+        }
+        androidx.compose.material3.TextButton(onClick = { onFirst(0); onSecond(0) }) { Text("Reset") }
+    }
+    if (picking != 0) {
+        val current = if (picking == 1) first else second
+        ColorPickerDialog(
+            initial = current.second.takeIf { it != 0 } ?: 0xFF6750A4.toInt(),
+            title = current.first + " colour",
+            onPick = { c ->
+                val v = if (c == 0) 0x01000000 else c
+                if (picking == 1) onFirst(v) else onSecond(v)
+                picking = 0
+            },
+            onDismiss = { picking = 0 },
+        )
     }
 }

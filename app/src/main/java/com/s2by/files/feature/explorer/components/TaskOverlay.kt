@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,9 +35,9 @@ fun TaskOverlay(task: TaskState) {
                     )
                 }
                 if (task.indeterminate) {
-                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
                 } else {
-                    LinearWavyProgressIndicator(
+                    LinearProgressIndicator(
                         progress = { task.fraction },
                         modifier = Modifier.fillMaxWidth(),
                     )

@@ -37,7 +37,7 @@ import com.s2by.files.ui.theme.LocalExtraColors
 
 /** Which look the app's sliders and switches use. Chosen in Settings, Appearance. */
 object ControlStyle {
-    val SLIDERS = listOf("Pill", "Line", "Handle", "Ticks")
+    val SLIDERS = listOf("Line", "Handle")
     val SWITCHES = listOf("Material", "Flat", "Square", "Outline")
 
     var slider by mutableIntStateOf(0)
@@ -45,16 +45,40 @@ object ControlStyle {
     var switch by mutableIntStateOf(0)
         private set
 
+    /** Colours as ARGB, 0 = use the theme. */
+    var sliderBar by mutableIntStateOf(0)
+        private set
+    var sliderHandle by mutableIntStateOf(0)
+        private set
+    var switchFill by mutableIntStateOf(0)
+        private set
+    var switchKnob by mutableIntStateOf(0)
+        private set
+
     fun load(context: Context) {
         val p = context.getSharedPreferences("controls", Context.MODE_PRIVATE)
-        slider = p.getInt("slider", 0).coerceIn(0, SLIDERS.size - 1)
+        // "slider2": the old Pill and Ticks styles are gone, so older choices start again at Line.
+        slider = p.getInt("slider2", 0).coerceIn(0, SLIDERS.size - 1)
+        sliderBar = p.getInt("sliderBar", 0)
+        sliderHandle = p.getInt("sliderHandle", 0)
+        switchFill = p.getInt("switchFill", 0)
+        switchKnob = p.getInt("switchKnob", 0)
         switch = p.getInt("switch", 0).coerceIn(0, SWITCHES.size - 1)
     }
 
     fun setSlider(context: Context, v: Int) {
         slider = v
-        context.getSharedPreferences("controls", Context.MODE_PRIVATE).edit().putInt("slider", v).apply()
+        context.getSharedPreferences("controls", Context.MODE_PRIVATE).edit().putInt("slider2", v).apply()
     }
+
+    private fun putColor(context: Context, key: String, v: Int) {
+        context.getSharedPreferences("controls", Context.MODE_PRIVATE).edit().putInt(key, v).apply()
+    }
+
+    fun setSliderBar(context: Context, v: Int) { sliderBar = v; putColor(context, "sliderBar", v) }
+    fun setSliderHandle(context: Context, v: Int) { sliderHandle = v; putColor(context, "sliderHandle", v) }
+    fun setSwitchFill(context: Context, v: Int) { switchFill = v; putColor(context, "switchFill", v) }
+    fun setSwitchKnob(context: Context, v: Int) { switchKnob = v; putColor(context, "switchKnob", v) }
 
     fun setSwitch(context: Context, v: Int) {
         switch = v
@@ -80,7 +104,20 @@ fun AppSwitch(
             onCheckedChange = onCheckedChange,
             modifier = modifier,
             enabled = enabled,
-            colors = SwitchDefaults.colors(checkedTrackColor = ex.switchOn, uncheckedTrackColor = ex.switchOff),
+            colors = run {
+                val fillOverride = if (ControlStyle.switchFill != 0) Color(ControlStyle.switchFill) else ex.switchOn
+                val knob = ControlStyle.switchKnob
+                if (knob != 0) {
+                    SwitchDefaults.colors(
+                        checkedTrackColor = fillOverride,
+                        uncheckedTrackColor = ex.switchOff,
+                        checkedThumbColor = Color(knob),
+                        uncheckedThumbColor = Color(knob),
+                    )
+                } else {
+                    SwitchDefaults.colors(checkedTrackColor = fillOverride, uncheckedTrackColor = ex.switchOff)
+                }
+            },
             thumbContent = if (icon && checked) {
                 { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
             } else {
@@ -89,7 +126,8 @@ fun AppSwitch(
         )
         return
     }
-    val on = ex.switchOn.takeOrElse { cs.primary }
+    val on = if (ControlStyle.switchFill != 0) Color(ControlStyle.switchFill) else ex.switchOn.takeOrElse { cs.primary }
+    val knobOverride = if (ControlStyle.switchKnob != 0) Color(ControlStyle.switchKnob) else Color.Unspecified
     val off = ex.switchOff.takeOrElse { cs.surfaceContainerHighest }
     val t by animateFloatAsState(if (checked) 1f else 0f, label = "switch")
     val click = if (onCheckedChange != null && enabled) {
@@ -105,7 +143,7 @@ fun AppSwitch(
             val h = 26.dp
             val knob = 20.dp
             Box(base.width(w).height(h).clip(CircleShape).background(lerp(off, on, t)).then(click), contentAlignment = Alignment.CenterStart) {
-                Box(Modifier.offset(x = 3.dp + (w - knob - 6.dp) * t).size(knob).clip(CircleShape).background(if (checked) cs.onPrimary else cs.onSurfaceVariant))
+                Box(Modifier.offset(x = 3.dp + (w - knob - 6.dp) * t).size(knob).clip(CircleShape).background(knobOverride.takeOrElse { if (checked) cs.onPrimary else cs.onSurfaceVariant }))
             }
         }
         2 -> {
@@ -114,7 +152,7 @@ fun AppSwitch(
             val h = 28.dp
             val knob = 20.dp
             Box(base.width(w).height(h).clip(RoundedCornerShape(8.dp)).background(lerp(off, on, t)).then(click), contentAlignment = Alignment.CenterStart) {
-                Box(Modifier.offset(x = 4.dp + (w - knob - 8.dp) * t).size(knob).clip(RoundedCornerShape(5.dp)).background(if (checked) cs.onPrimary else cs.onSurfaceVariant))
+                Box(Modifier.offset(x = 4.dp + (w - knob - 8.dp) * t).size(knob).clip(RoundedCornerShape(5.dp)).background(knobOverride.takeOrElse { if (checked) cs.onPrimary else cs.onSurfaceVariant }))
             }
         }
         else -> {
@@ -124,7 +162,7 @@ fun AppSwitch(
             val line = lerp(cs.outline, on, t)
             Box(base.width(w).height(h).clip(CircleShape).border(2.dp, line, CircleShape).then(click), contentAlignment = Alignment.CenterStart) {
                 val dot = 12.dp + 6.dp * t
-                Box(Modifier.offset(x = 6.dp + 18.dp * t).size(dot).clip(CircleShape).background(line))
+                Box(Modifier.offset(x = 6.dp + 18.dp * t).size(dot).clip(CircleShape).background(knobOverride.takeOrElse { line }))
             }
         }
     }

@@ -40,7 +40,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -145,7 +144,7 @@ fun BuildDialog(run: BuildRun, onClose: () -> Unit, autoCloseMillis: Long = 1400
                         modifier = Modifier.fillMaxWidth(),
                     )
                     run.finished -> LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth())
-                    else -> LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().testTag("build-progress"))
+                    else -> LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().testTag("build-progress"))
                 }
                 Spacer(Modifier.size(12.dp))
                 Column(Modifier.fillMaxWidth().testTag("build-steps")) {
