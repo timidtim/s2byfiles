@@ -33,6 +33,14 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -161,6 +169,11 @@ fun ExpressiveHero(
             rotationZ = wave * 1.6f
         }
         when {
+            art == Art.EMPTY_BIN || art == Art.EMPTY_FOLDER -> {
+                Canvas(bob.fillMaxSize(0.86f)) {
+                    if (art == Art.EMPTY_BIN) drawBin(clock(), colors) else drawFolder(clock(), colors)
+                }
+            }
             art != null -> {
                 val filter = remember(colors.deep, colors.light) {
                     ColorFilter.colorMatrix(ColorMatrix(Duotone.matrix(colors.deep.toArgb(), colors.light.toArgb())))
@@ -235,6 +248,55 @@ private fun Sparkles(clock: () -> Float, color: Color, modifier: Modifier) {
             star.close()
             drawPath(star, color.copy(alpha = 0.25f + 0.55f * pulse))
         }
+    }
+}
+
+private fun DrawScope.box(x: Float, y: Float, w: Float, h: Float, r: Float, color: Color, alpha: Float = 1f) {
+    val s = size.minDimension
+    drawRoundRect(color, Offset(x * s, y * s), Size(w * s, h * s), CornerRadius(r * s), alpha = alpha)
+}
+
+/** Our own bin: tapered body, ribs, and a lid that lifts and tilts. Unit coordinates (0..1). */
+private fun DrawScope.drawBin(time: Float, c: ToneColors) {
+    val s = size.minDimension
+    val up = sin(2f * PI.toFloat() * ((time * 12f) % 1f)).coerceAtLeast(0f)
+    val body = Path().apply {
+        moveTo(.215f * s, .42f * s); lineTo(.785f * s, .42f * s)
+        lineTo(.715f * s, .86f * s); lineTo(.285f * s, .86f * s); close()
+    }
+    drawPath(body, c.light)
+    drawPath(body, c.light, style = Stroke(.05f * s, join = StrokeJoin.Round))
+    clipPath(body) {
+        box(.62f, .40f, .2f, .5f, 0f, c.deep, 0.22f)
+        for (x in floatArrayOf(.335f, .465f, .595f)) box(x, .50f, .06f, .28f, .03f, c.deep, 0.45f)
+    }
+    drawOval(c.deep, Offset(.215f * s, .375f * s), Size(.57f * s, .09f * s), alpha = 0.9f)
+    box(.2f, .395f, .6f, .04f, .02f, c.light)
+    translate(0f, -.07f * s * up) {
+        rotate(-8f * up, Offset(.22f * s, .33f * s)) {
+            box(.2f, .30f, .6f, .075f, .037f, c.accent)
+            box(.2f, .30f, .6f, .03f, .015f, Color.White, 0.25f)
+            box(.42f, .235f, .16f, .07f, .03f, c.accent)
+            box(.45f, .255f, .10f, .03f, .015f, c.deep, 0.55f)
+        }
+    }
+}
+
+/** Our own open folder: a sheet of paper rises while the front flap swings slightly. */
+private fun DrawScope.drawFolder(time: Float, c: ToneColors) {
+    val s = size.minDimension
+    val w = 0.5f - 0.5f * kotlin.math.cos(2f * PI.toFloat() * ((time * 10f) % 1f))
+    box(.16f, .30f, .68f, .5f, .06f, c.deep)
+    box(.16f, .24f, .28f, .12f, .04f, c.deep)
+    translate(0f, -.04f * s * w) {
+        box(.26f, .33f, .48f, .34f, .03f, Color.White, 0.9f)
+        box(.31f, .40f, .30f, .025f, .012f, c.deep, 0.35f)
+        box(.31f, .46f, .24f, .025f, .012f, c.deep, 0.35f)
+        box(.31f, .52f, .28f, .025f, .012f, c.deep, 0.35f)
+    }
+    rotate(-3f * w, Offset(.16f * s, .80f * s)) {
+        box(.16f, .42f, .68f, .38f, .06f, c.light)
+        box(.16f, .42f, .68f, .04f, .02f, Color.White, 0.28f)
     }
 }
 
