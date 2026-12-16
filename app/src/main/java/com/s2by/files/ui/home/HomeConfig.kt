@@ -93,6 +93,11 @@ object HomeConfig {
     var showAndroid by mutableStateOf(true)
     var showRom by mutableStateOf(true)
     var customText by mutableStateOf("")
+
+    /** Shadow under every home card. Off by default. [shadowColor] 0 = black. */
+    var shadowOn by mutableStateOf(false)
+    var shadowDp by mutableStateOf(8)
+    var shadowColor by mutableStateOf(0)
     private var loaded = false
 
     private fun prefs(c: Context) = c.getSharedPreferences("home_card", Context.MODE_PRIVATE)
@@ -134,6 +139,9 @@ object HomeConfig {
         showAndroid = p.getBoolean("showAndroid", true)
         showRom = p.getBoolean("showRom", true)
         customText = p.getString("customText", "").orEmpty()
+        shadowOn = p.getBoolean("shadowOn", false)
+        shadowDp = p.getInt("shadowDp", 8).coerceIn(0, 32)
+        shadowColor = p.getInt("shadowColor", 0)
         loaded = true
     }
 
@@ -151,6 +159,7 @@ object HomeConfig {
             .putBoolean("showModel", showModel).putBoolean("showRam", showRam).putBoolean("showCpu", showCpu)
             .putBoolean("showAndroid", showAndroid).putBoolean("showRom", showRom)
             .putString("customText", customText)
+            .putBoolean("shadowOn", shadowOn).putInt("shadowDp", shadowDp).putInt("shadowColor", shadowColor)
             .apply()
     }
 }

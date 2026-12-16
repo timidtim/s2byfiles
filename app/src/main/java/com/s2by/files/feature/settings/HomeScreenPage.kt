@@ -77,6 +77,7 @@ fun HomeScreenPage(back: () -> Unit) {
     var picking by remember { mutableStateOf<Int?>(null) }
     // Card whose background colour is being picked, and card whose background picture is being chosen.
     var bgColorFor by remember { mutableStateOf<String?>(null) }
+    var shadowPick by remember { mutableStateOf(false) }
     var bgImageFor by remember { mutableStateOf<String?>(null) }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -149,6 +150,30 @@ fun HomeScreenPage(back: () -> Unit) {
                 valueLabel = { "${it.toInt()}" },
                 onChange = { HomeConfig.setAllBlur(context, it) },
             )
+            switch("Shadow", HomeConfig.shadowOn, { HomeConfig.shadowOn = it; HomeConfig.save(context) }, summary = "A soft shadow under every card")
+            if (HomeConfig.shadowOn) {
+                slider(
+                    title = "Shadow size",
+                    value = HomeConfig.shadowDp.toFloat(),
+                    range = 1f..32f,
+                    steps = 30,
+                    valueLabel = { "${it.toInt()} dp" },
+                    onChange = { HomeConfig.shadowDp = it.toInt(); HomeConfig.save(context) },
+                )
+                custom(title = "Shadow colour") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton({ shadowPick = true }) {
+                            Box(
+                                Modifier.size(18.dp).clip(CircleShape)
+                                    .background(if (HomeConfig.shadowColor != 0) Color(HomeConfig.shadowColor) else Color.Black)
+                                    .border(1.dp, cs.outline, CircleShape),
+                            )
+                            Text("Colour", modifier = Modifier.padding(start = 8.dp))
+                        }
+                        OutlinedButton({ HomeConfig.shadowColor = 0; HomeConfig.save(context) }) { Text("Black") }
+                    }
+                }
+            }
         }
         SettingsGroup(title = "General") {
             switch("Open the app on Home", HomeConfig.startOnHome, { HomeConfig.startOnHome = it; HomeConfig.save(context) })
@@ -241,6 +266,18 @@ fun HomeScreenPage(back: () -> Unit) {
         }
     }
 
+    if (shadowPick) {
+        ColorPickerDialog(
+            initial = HomeConfig.shadowColor.let { if (it != 0) it else 0xFF000000.toInt() },
+            title = "Shadow colour",
+            onPick = { picked ->
+                HomeConfig.shadowColor = if (picked == 0) 0x01000000 else picked
+                HomeConfig.save(context)
+                shadowPick = false
+            },
+            onDismiss = { shadowPick = false },
+        )
+    }
     bgColorFor?.let { id ->
         ColorPickerDialog(
             initial = HomeConfig.look(id).color.let { if (it != 0) it else cs.surfaceContainerHigh.toArgb() },

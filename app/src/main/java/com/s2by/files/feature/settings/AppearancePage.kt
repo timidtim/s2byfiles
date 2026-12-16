@@ -113,16 +113,19 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AppearancePage(settings: StrataSettings, act: SettingsActions, onBack: () -> Unit) {
     var showColors by remember { mutableStateOf(false) }
-    BackHandler(enabled = showColors) { showColors = false }
-    if (showColors) {
+    var showIcons by remember { mutableStateOf(false) }
+    BackHandler(enabled = showColors || showIcons) { showColors = false; showIcons = false }
+    if (showIcons) {
+        IconsPage { showIcons = false }
+    } else if (showColors) {
         ColorsPage(settings, act) { showColors = false }
     } else {
-        AppearanceMain(settings, act, onBack) { showColors = true }
+        AppearanceMain(settings, act, onBack, { showIcons = true }) { showColors = true }
     }
 }
 
 @Composable
-private fun AppearanceMain(settings: StrataSettings, act: SettingsActions, onBack: () -> Unit, onOpenColors: () -> Unit) {
+private fun AppearanceMain(settings: StrataSettings, act: SettingsActions, onBack: () -> Unit, onOpenIcons: () -> Unit, onOpenColors: () -> Unit) {
     val a = settings.appearance
     var bgPicker by remember { mutableStateOf(0) }
     var folderPicker by remember { mutableStateOf(false) }
@@ -405,7 +408,12 @@ private fun AppearanceMain(settings: StrataSettings, act: SettingsActions, onBac
         }
         SettingsGroup("Icons") {
             custom(title = "Presets", summary = "A look for every icon at once, or a random one") { IconPresetControls() }
-            custom(title = "Edit icons", summary = "Tap an icon to change its colour, background colour and shape") { IconStyleGrid() }
+            custom(title = "Edit icons", summary = "The ones used most. Tap one to change it") {
+                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconStyleGrid()
+                    androidx.compose.material3.OutlinedButton(onClick = onOpenIcons) { Text("Customise all icons") }
+                }
+            }
         }
         SettingsGroup(stringResource(R.string.settings_group_motion)) {
             choice(tr(R.string.settings_animations), MotionStyle.entries, a.motion, { tr(it.label) }, { m -> act.appearance { it.copy(motion = m) } }, icon = Icons.Rounded.Animation)

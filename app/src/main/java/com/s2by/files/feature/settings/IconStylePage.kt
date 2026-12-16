@@ -161,8 +161,10 @@ private fun applyToAll(context: android.content.Context, keys: List<String>, cha
 /** Every icon as a tile; tap one to change it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun IconStyleGrid() {
-    val entries = rememberIconEntries()
+fun IconStyleGrid(all: Boolean = false) {
+    val every = rememberIconEntries()
+    // The short list is the icons used most places; the full list lives on its own page.
+    val entries = if (all) every else TOP_ICONS.mapNotNull { n -> every.firstOrNull { it.key == "Rounded.$n" } }
     var editing by remember { mutableStateOf<String?>(null) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         entries.forEach { e ->
@@ -176,7 +178,19 @@ fun IconStyleGrid() {
             }
         }
     }
-    entries.firstOrNull { it.key == editing }?.let { IconEditor(it) { editing = null } }
+    every.firstOrNull { it.key == editing }?.let { IconEditor(it) { editing = null } }
+}
+
+private val TOP_ICONS = listOf("Folder", "Palette", "ContentCopy", "Android", "Image", "Key", "Delete", "Share", "Lock", "SelectAll")
+
+/** Every icon that can be restyled, on a page of its own. */
+@Composable
+fun IconsPage(onBack: () -> Unit) {
+    SettingsPageScaffold("All icons", onBack, subtitle = "Tap an icon to change it") {
+        SettingsGroup("Icons", footer = "Rows that use the same icon share its look.") {
+            custom { IconStyleGrid(all = true) }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -80,6 +80,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.s2by.files.core.bookmarks.BookmarkRepository
@@ -343,7 +344,13 @@ internal fun GlassCard(
     } else {
         Modifier
     }
-    Surface(shape = shape, color = color, modifier = glass) {
+    val shadow = if (HomeConfig.shadowOn && HomeConfig.shadowDp > 0) {
+        val tint = if (HomeConfig.shadowColor != 0) Color(HomeConfig.shadowColor) else Color.Black
+        Modifier.shadow(HomeConfig.shadowDp.dp, shape, clip = false, ambientColor = tint, spotColor = tint)
+    } else {
+        Modifier
+    }
+    Surface(shape = shape, color = color, modifier = shadow.then(glass)) {
         Box(press, propagateMinConstraints = true) {
             if (look != null) CardBackground(look, Modifier.matchParentSize())
             Column(content = content)
