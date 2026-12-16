@@ -90,6 +90,7 @@ private fun rememberIconEntries(): List<IconEntry> {
             add(footer("Recycle bin", Icons.Rounded.DeleteSweep))
             add(footer("Settings", Icons.Rounded.Settings))
             for (p in SettingsPage.entries) add(IconEntry(p.icon.name, context.getString(p.title)) { size -> SettingIcon(p.icon, p.tint, size.value.toInt()) })
+            for ((label, icon) in SETTING_ICONS) if (none { it.key == icon.name }) add(IconEntry(icon.name, label) { size -> SettingIcon(icon, Tint.SECONDARY, size.value.toInt()) })
         }
     }
 }
