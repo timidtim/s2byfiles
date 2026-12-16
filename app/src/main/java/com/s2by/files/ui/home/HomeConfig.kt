@@ -66,6 +66,12 @@ object HomeConfig {
         save(c)
     }
 
+    /** One background blur for every card, keeping each card's own colour, picture and opacity. */
+    fun setAllBlur(c: Context, blur: Float) {
+        looks = looks + listOf("device", "quick", "recent", "favorites", "big", "cleanup").associateWith { look(it).copy(blur = blur) }
+        save(c)
+    }
+
     fun setRadius(c: Context, id: String, dp: Int) {
         radii = radii + (id to dp)
         save(c)

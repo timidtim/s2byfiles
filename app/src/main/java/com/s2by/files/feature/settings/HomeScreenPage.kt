@@ -141,6 +141,14 @@ fun HomeScreenPage(back: () -> Unit) {
                 valueLabel = { "${it.toInt()} dp" },
                 onChange = { HomeConfig.setAllRadii(context, it.toInt()) },
             )
+            slider(
+                title = "Background blur",
+                value = HomeConfig.look("device").blur,
+                range = 0f..40f,
+                steps = 39,
+                valueLabel = { "${it.toInt()}" },
+                onChange = { HomeConfig.setAllBlur(context, it) },
+            )
         }
         SettingsGroup(title = "General") {
             switch("Open the app on Home", HomeConfig.startOnHome, { HomeConfig.startOnHome = it; HomeConfig.save(context) })
