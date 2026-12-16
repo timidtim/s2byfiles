@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -163,11 +164,13 @@ private fun FolderSettingsContent(
                         SortBy.entries.forEach { by ->
                             val on = s.by == by
                             val down = on && s.descending
+                            Column(Modifier.width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             FilterChip(
+                                modifier = Modifier.fillMaxWidth(),
                                 selected = on,
                                 onClick = { change(if (on) s.copy(descending = !s.descending) else s.copy(by = by)) },
                                 label = {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(com.s2by.files.ui.sortIcon(by, down), contentDescription = null, modifier = Modifier.size(22.dp))
                                         Icon(
                                             com.s2by.files.ui.sortIcon(by, !down),
@@ -177,6 +180,15 @@ private fun FolderSettingsContent(
                                     }
                                 },
                             )
+                            Text(
+                                by.name.lowercase().replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                            }
                         }
                     }
                     SwitchRow("Folders first", s.dirsFirst) { v -> change(s.copy(dirsFirst = v)) }

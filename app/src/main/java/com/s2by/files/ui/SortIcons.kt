@@ -1,5 +1,7 @@
 package com.s2by.files.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -12,13 +14,13 @@ import com.s2by.files.core.model.SortBy
 
 /**
  * Line icons for the sort button, one per sort and direction.
- * Name: A-Z or Z-A. Size: three bars growing or shrinking. Date and type: a symbol with an arrow,
+ * Name: the stock A-Z icon, or a drawn Z-A. Size: three bars growing or shrinking. Date and type: a symbol with an arrow,
  * pointing up when the newest comes first and down when the oldest does.
  */
 private val cache = HashMap<Pair<SortBy, Boolean>, ImageVector>()
 
 fun sortIcon(by: SortBy, descending: Boolean): ImageVector =
-    cache.getOrPut(by to descending) { build(by, descending) }
+    if (by == SortBy.NAME && !descending) Icons.Rounded.SortByAlpha else cache.getOrPut(by to descending) { build(by, descending) }
 
 private fun build(by: SortBy, desc: Boolean): ImageVector {
     val b = ImageVector.Builder("sort_${by.name.lowercase()}_${if (desc) "desc" else "asc"}", 24.dp, 24.dp, 24f, 24f)
@@ -41,14 +43,11 @@ private fun build(by: SortBy, desc: Boolean): ImageVector {
     }
     when (by) {
         SortBy.NAME -> {
-            val a = if (desc) 10f else 0f
-            val z = if (desc) -11f else 0f
-            line {
-                moveTo(7f, 11f + a); lineTo(12f, 3f + a); lineTo(17f, 11f + a)
-                moveTo(8.8f, 8.2f + a); lineTo(15.2f, 8.2f + a)
-            }
-            line {
-                moveTo(7f, 14f + z); lineTo(17f, 14f + z); lineTo(7f, 21f + z); lineTo(17f, 21f + z)
+            // A-Z uses the stock Material icon (see sortIcon). Z-A has no stock icon, so it is drawn here: Z then A, side by side.
+            line(2.3f) {
+                moveTo(2.5f, 6.5f); lineTo(10.5f, 6.5f); lineTo(2.5f, 17.5f); lineTo(10.5f, 17.5f)
+                moveTo(13f, 17.5f); lineTo(17f, 6.5f); lineTo(21f, 17.5f)
+                moveTo(14.5f, 13.6f); lineTo(19.5f, 13.6f)
             }
         }
         SortBy.SIZE -> {
