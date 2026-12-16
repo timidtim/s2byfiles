@@ -511,7 +511,7 @@ fun BackupPage(act: SettingsActions, activeFolder: String, onBack: () -> Unit) {
 
     fun importText(read: suspend () -> String) {
         scope.launch {
-            val message = runCatching { act.repo.importBackup(read()) }
+            val message = runCatching { act.repo.importBackup(read()).also { com.s2by.files.ui.home.HomeConfig.reload(context); com.s2by.files.ui.ControlStyle.load(context); com.s2by.files.ui.IconStyles.load(context) } }
                 .fold({ n -> trPlural(R.plurals.settings_restored, n, n) }, { e -> e.message ?: tr(R.string.settings_backup_read_failed) })
             snackbar.showSnackbar(message)
         }

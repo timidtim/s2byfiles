@@ -354,17 +354,27 @@ class SettingsRepository(private val context: Context) {
         val values = context.dataStore.data.first().asMap()
             .filterKeys { it.name !in Keys.PRIVATE }
             .mapKeys { it.key.name }
-        return SettingsBackup.encode(values)
+        val extra = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ExtraBackup.collect(context, values) }
+        return SettingsBackup.encode(values, extra)
     }
 
     suspend fun importBackup(text: String): Int {
         val values = SettingsBackup.decode(text).filterKeys { it !in Keys.PRIVATE }
+        val moved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ExtraBackup.restoreDirImages(context, SettingsBackup.extra(text)) }
         var applied = 0
         context.dataStore.edit { p ->
             for ((name, value) in values) {
-                if (SettingsBackup.put(p, name, value)) applied++
+                val fixed = when (name) {
+                    "bg_image", "folder_image" -> (value as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }
+                        ?.let { kotlinx.serialization.json.JsonPrimitive(ExtraBackup.remap(it.content, moved)) } ?: value
+                    "type_icons" -> (value as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }
+                        ?.let { kotlinx.serialization.json.JsonPrimitive(ExtraBackup.remapTypeIcons(it.content, moved)) } ?: value
+                    else -> value
+                }
+                if (SettingsBackup.put(p, name, fixed)) applied++
             }
         }
+        applied += kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ExtraBackup.restore(context, SettingsBackup.extra(text)) }
         return applied
     }
 

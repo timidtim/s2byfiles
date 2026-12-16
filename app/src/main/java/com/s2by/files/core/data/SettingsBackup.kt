@@ -21,7 +21,7 @@ object SettingsBackup {
 
     private val pretty = Json { prettyPrint = true }
 
-    fun encode(values: Map<String, Any>): String {
+    fun encode(values: Map<String, Any>, extra: JsonObject? = null): String {
         val settings = values.toSortedMap().mapNotNull { (name, value) ->
             when (value) {
                 is Boolean -> name to JsonPrimitive(value)
@@ -33,13 +33,13 @@ object SettingsBackup {
                 else -> null
             }
         }.toMap()
-        val root = JsonObject(
-            mapOf(
-                "format" to JsonPrimitive(FORMAT),
-                "version" to JsonPrimitive(VERSION),
-                "settings" to JsonObject(settings),
-            ),
+        val parts = mutableMapOf<String, JsonElement>(
+            "format" to JsonPrimitive(FORMAT),
+            "version" to JsonPrimitive(VERSION),
+            "settings" to JsonObject(settings),
         )
+        if (extra != null) parts["extra"] = extra
+        val root = JsonObject(parts)
         return pretty.encodeToString(JsonObject.serializer(), root)
     }
 
@@ -53,6 +53,10 @@ object SettingsBackup {
         val settings = root["settings"] as? JsonObject ?: throw IllegalArgumentException(tr(R.string.settings_backup_empty))
         return settings
     }
+
+    /** The Home screen, control styles and other settings kept outside the main store, if the file has them. */
+    fun extra(text: String): JsonObject? =
+        runCatching { Json.parseToJsonElement(text).jsonObject["extra"] as? JsonObject }.getOrNull()
 
     fun put(p: MutablePreferences, name: String, value: JsonElement): Boolean {
         val primitive = value as? JsonPrimitive ?: return false

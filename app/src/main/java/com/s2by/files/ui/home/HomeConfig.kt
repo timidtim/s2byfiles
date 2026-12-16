@@ -97,6 +97,12 @@ object HomeConfig {
 
     private fun prefs(c: Context) = c.getSharedPreferences("home_card", Context.MODE_PRIVATE)
 
+    /** Read everything again, after a backup was restored. */
+    fun reload(c: Context) {
+        loaded = false
+        load(c)
+    }
+
     fun load(c: Context) {
         if (loaded) return
         val p = prefs(c)
