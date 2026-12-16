@@ -142,7 +142,7 @@ fun IconPresetControls() {
             onPick = { picked ->
                 val which = allPick
                 allPick = 0
-                val argb = picked or (0xFF shl 24)
+                val argb = if (picked == 0) 0x01000000 else picked
                 applyToAll(context, keys) { if (which == 1) it.copy(fg = argb) else it.copy(bg = argb) }
             },
             onDismiss = { allPick = 0 },
@@ -234,7 +234,7 @@ private fun IconEditor(entry: IconEntry, onDismiss: () -> Unit) {
             onPick = { picked ->
                 val which = pick
                 pick = 0
-                val argb = picked or (0xFF shl 24)
+                val argb = if (picked == 0) 0x01000000 else picked
                 change(if (which == 1) IconStyles.Style(argb, style.bg, style.shape) else IconStyles.Style(style.fg, argb, style.shape))
             },
             onDismiss = { pick = 0 },
