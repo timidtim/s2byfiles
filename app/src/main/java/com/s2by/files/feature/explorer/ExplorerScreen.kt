@@ -19,7 +19,6 @@ import androidx.compose.material.icons.automirrored.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -76,6 +75,7 @@ import com.s2by.files.R
 import com.s2by.files.core.i18n.tr
 import com.s2by.files.core.fs.Mounts
 import com.s2by.files.core.data.sortFor
+import com.s2by.files.ui.icon
 import com.s2by.files.core.model.FolderSorts
 import com.s2by.files.core.archive.ArchiveFormat
 import com.s2by.files.core.fs.Conflict
@@ -289,7 +289,7 @@ fun ExplorerScreen(
                         }) {
                             Icon(Icons.AutoMirrored.Rounded.ManageSearch, contentDescription = stringResource(R.string.explorer_advanced_search))
                         }
-                        IconButton(onClick = { showFolderSettings = true }) { Icon(Icons.Rounded.SortByAlpha, contentDescription = stringResource(R.string.common_sort)) }
+                        IconButton(onClick = { showFolderSettings = true }) { Icon(effSettings.sortFor(activePath).icon, contentDescription = stringResource(R.string.common_sort)) }
                         Box {
                             IconButton(onClick = { overflow = true }, modifier = Modifier.prewarmMenuBlur()) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.explorer_options)) }
                             GlassDropdownMenu(expanded = overflow, onDismissRequest = { overflow = false }) {
@@ -337,6 +337,7 @@ fun ExplorerScreen(
                 browse = ui.settings.actions.browse,
                 selection = ui.settings.actions.selection,
                 showHidden = ui.settings.showHidden,
+                sort = effSettings.sortFor(activePath),
                 actions = BottomBarActions(
                     onBack = { vm.goBack(ui.active) },
                     onForward = { vm.goForward(ui.active) },

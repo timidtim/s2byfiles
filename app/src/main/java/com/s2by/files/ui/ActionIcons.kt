@@ -53,6 +53,10 @@ import com.s2by.files.core.model.BrowseAction
 import com.s2by.files.core.model.SelectionAction
 import com.s2by.files.core.model.SheetAction
 
+/** The sort button shows what the list is currently sorted by. */
+val com.s2by.files.core.model.SortOrder.icon: ImageVector
+    get() = sortIcon(by, descending)
+
 val BrowseAction.icon: ImageVector
     get() = when (this) {
         BrowseAction.BACK -> Icons.AutoMirrored.Rounded.ArrowBack

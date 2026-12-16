@@ -32,7 +32,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -155,16 +157,28 @@ private fun FolderSettingsContent(
                             onGlobalSortChange(n)
                         }
                     }
+                    // One button per sort. It shows both directions as a pair, current one first (A-Z, then Z-A once flipped).
+                    // Tapping an unselected button selects it; tapping the selected one flips its direction.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SortBy.entries.forEach { by ->
+                            val on = s.by == by
+                            val down = on && s.descending
                             FilterChip(
-                                selected = s.by == by,
-                                onClick = { change(s.copy(by = by)) },
-                                label = { Text(by.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                                selected = on,
+                                onClick = { change(if (on) s.copy(descending = !s.descending) else s.copy(by = by)) },
+                                label = {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(com.s2by.files.ui.sortIcon(by, down), contentDescription = null, modifier = Modifier.size(22.dp))
+                                        Icon(
+                                            com.s2by.files.ui.sortIcon(by, !down),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(22.dp).alpha(0.4f),
+                                        )
+                                    }
+                                },
                             )
                         }
                     }
-                    SwitchRow("Descending", s.descending) { v -> change(s.copy(descending = v)) }
                     SwitchRow("Folders first", s.dirsFirst) { v -> change(s.copy(dirsFirst = v)) }
 
                     SectionLabel("Background")

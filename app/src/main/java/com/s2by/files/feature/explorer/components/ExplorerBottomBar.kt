@@ -137,6 +137,7 @@ fun ExplorerBottomBar(
     browse: Zoned<BrowseAction> = com.s2by.files.core.model.ActionLayout.DEFAULT_BROWSE,
     selection: Zoned<SelectionAction> = com.s2by.files.core.model.ActionLayout.DEFAULT_SELECTION,
     showHidden: Boolean = false,
+    sort: com.s2by.files.core.model.SortOrder = com.s2by.files.core.model.SortOrder(),
 ) {
     val motion = MaterialTheme.motionScheme
     val threshold = with(LocalDensity.current) { 48.dp.toPx() }
@@ -171,7 +172,7 @@ fun ExplorerBottomBar(
                 SelectionActions(selectionCount, context, activeIsLeft, selection, actions)
             } else {
                 val context = BrowseContext(clipboard = clipboardCount > 0, termux = !remote, project = projectLabel != null)
-                BrowseActions(canBack, canForward, clipboardCount, clipboardIsMove, context, projectLabel, browse, showHidden, actions)
+                BrowseActions(canBack, canForward, clipboardCount, clipboardIsMove, context, projectLabel, browse, showHidden, sort, actions)
             }
         }
     }
@@ -226,8 +227,14 @@ private fun BrowseActions(
     projectLabel: String?,
     browse: Zoned<BrowseAction>,
     showHidden: Boolean,
+    sort: com.s2by.files.core.model.SortOrder,
     a: BottomBarActions,
 ) {
+    fun iconOf(action: BrowseAction): ImageVector = when {
+        action == BrowseAction.HIDDEN_FILES && showHidden -> Icons.Rounded.VisibilityOff
+        action == BrowseAction.SORT -> sort.icon
+        else -> action.icon
+    }
     val motion = MaterialTheme.motionScheme
     var newMenu by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
@@ -261,7 +268,7 @@ private fun BrowseActions(
                 }
                 else -> if (action.available(context)) {
                     BarButton(
-                        icon = if (action == BrowseAction.HIDDEN_FILES && showHidden) Icons.Rounded.VisibilityOff else action.icon,
+                        icon = iconOf(action),
                         description = action.text(clipboardIsMove, showHidden, projectLabel),
                         enabled = enabled(action),
                     ) { action.run(a) }
@@ -279,7 +286,7 @@ private fun BrowseActions(
                         add(
                             MenuEntry(
                                 text = action.text(clipboardIsMove, showHidden, projectLabel),
-                                icon = if (action == BrowseAction.HIDDEN_FILES && showHidden) Icons.Rounded.VisibilityOff else action.icon,
+                                icon = iconOf(action),
                                 enabled = enabled(action),
                             ) { more = false; action.run(a) },
                         )
