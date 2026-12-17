@@ -32,7 +32,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
+import com.s2by.files.ui.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -60,7 +60,7 @@ import com.s2by.files.ui.StyledIcon
 import com.s2by.files.ui.iconShape
 
 /** One icon that can be restyled: how to find it (key), what to call it, and how to draw its badge at a size. */
-private class IconEntry(val key: String, val label: String, val badge: @Composable (Dp) -> Unit)
+private class IconEntry(val key: String, val label: String, val group: Int = 0, val badge: @Composable (Dp) -> Unit)
 
 @Composable
 private fun rememberIconEntries(): List<IconEntry> {
@@ -91,6 +91,8 @@ private fun rememberIconEntries(): List<IconEntry> {
             add(footer("Settings", Icons.Rounded.Settings))
             for (p in SettingsPage.entries) add(IconEntry(p.icon.name, context.getString(p.title)) { size -> SettingIcon(p.icon, p.tint, size.value.toInt()) })
             for ((label, icon) in SETTING_ICONS) if (none { it.key == icon.name }) add(IconEntry(icon.name, label) { size -> SettingIcon(icon, Tint.SECONDARY, size.value.toInt()) })
+            // Icons used around the app (toolbars, menus, lists). They are restyled one by one, not by the presets.
+            for ((label, icon) in UI_ICONS) if (none { it.key == icon.name }) add(IconEntry(icon.name, label, 1) { size -> SettingIcon(icon, Tint.SECONDARY, size.value.toInt()) })
         }
     }
 }
@@ -100,7 +102,7 @@ private fun rememberIconEntries(): List<IconEntry> {
 @Composable
 fun IconPresetControls() {
     val context = LocalContext.current
-    val keys = rememberIconEntries().map { it.key }
+    val keys = rememberIconEntries().filter { it.group == 0 }.map { it.key }
     var allPick by remember { mutableIntStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,10 +163,10 @@ private fun applyToAll(context: android.content.Context, keys: List<String>, cha
 /** Every icon as a tile; tap one to change it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun IconStyleGrid(all: Boolean = false) {
+fun IconStyleGrid(all: Boolean = false, group: Int? = null) {
     val every = rememberIconEntries()
     // The short list is the icons used most places; the full list lives on its own page.
-    val entries = if (all) every else TOP_ICONS.mapNotNull { n -> every.firstOrNull { it.key == "Rounded.$n" } }
+    val entries = if (all) every.filter { group == null || it.group == group } else TOP_ICONS.mapNotNull { n -> every.firstOrNull { it.key == "Rounded.$n" } }
     var editing by remember { mutableStateOf<String?>(null) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         entries.forEach { e ->
@@ -183,12 +185,39 @@ fun IconStyleGrid(all: Boolean = false) {
 
 private val TOP_ICONS = listOf("Folder", "Palette", "ContentCopy", "Android", "Image", "Key", "Delete", "Share", "Lock", "SelectAll")
 
+/** The Icons section of Settings: looks to start from, the icons used most, and a way to every icon. */
+@Composable
+fun IconStylePage(onBack: () -> Unit) {
+    var all by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = all) { all = false }
+    if (all) {
+        IconsPage { all = false }
+        return
+    }
+    SettingsPageScaffold("Icons", onBack, subtitle = "Colours and shapes for every icon") {
+        SettingsGroup("Looks") {
+            custom(title = "Presets", summary = "A look for every settings and drawer icon at once, or a random one") { IconPresetControls() }
+        }
+        SettingsGroup("Edit icons", footer = "Icons in toolbars, menus and lists are changed one by one under All icons.") {
+            custom(title = "Used most", summary = "Tap one to change it") {
+                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconStyleGrid()
+                    OutlinedButton(onClick = { all = true }) { Text("All icons") }
+                }
+            }
+        }
+    }
+}
+
 /** Every icon that can be restyled, on a page of its own. */
 @Composable
 fun IconsPage(onBack: () -> Unit) {
     SettingsPageScaffold("All icons", onBack, subtitle = "Tap an icon to change it") {
-        SettingsGroup("Icons", footer = "Rows that use the same icon share its look.") {
-            custom { IconStyleGrid(all = true) }
+        SettingsGroup("Settings and drawer", footer = "Rows that use the same icon share its look.") {
+            custom { IconStyleGrid(all = true, group = 0) }
+        }
+        SettingsGroup("Toolbars, menus and lists", footer = "Leave an icon on its default and it keeps the app's normal look.") {
+            custom { IconStyleGrid(all = true, group = 1) }
         }
     }
 }

@@ -48,7 +48,7 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon
+import com.s2by.files.ui.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -80,7 +80,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.s2by.files.core.bookmarks.BookmarkRepository
@@ -344,9 +349,9 @@ internal fun GlassCard(
     } else {
         Modifier
     }
-    val shadow = if (HomeConfig.shadowOn && HomeConfig.shadowDp > 0) {
+    val shadow = if (HomeConfig.shadowOn && HomeConfig.shadowDp > 0 && HomeConfig.shadowStrength > 0) {
         val tint = if (HomeConfig.shadowColor != 0) Color(HomeConfig.shadowColor) else Color.Black
-        Modifier.shadow(HomeConfig.shadowDp.dp, shape, clip = false, ambientColor = tint, spotColor = tint)
+        Modifier.cardShadow(HomeConfig.shadowDp.dp, HomeConfig.shadowStrength / 100f, tint, radius)
     } else {
         Modifier
     }
@@ -420,5 +425,33 @@ private fun QuickCell(label: String, icon: ImageVector, modifier: Modifier, busy
         if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
         else Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
         Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
+}
+
+/**
+ * A soft shadow under a card: many faint outlines stacked outwards so it fades smoothly, pushed a little downwards like light from above.
+ * It is only drawn outside the card, so it never shows through a see-through card. [spreadDp] is how far it spreads, [strength] 0..1 how dark it is.
+ */
+private fun Modifier.cardShadow(spreadDp: Dp, strength: Float, color: Color, corner: Dp): Modifier = drawBehind {
+    val spread = spreadDp.toPx()
+    if (spread <= 0f || strength <= 0f) return@drawBehind
+    val r = corner.toPx()
+    val inside = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r))) }
+    val dy = spread * 0.35f
+    val steps = 14
+    val peak = (strength * 0.9f).coerceAtMost(0.95f)
+    clipPath(inside, ClipOp.Difference) {
+        for (i in 0 until steps) {
+            val t = (i + 1f) / steps
+            val grow = spread * t
+            // Each outline adds a little; together they fall off smoothly towards the edge of the spread.
+            val alpha = peak * 2f * (1f - t) / steps * 1.6f
+            drawRoundRect(
+                color = color.copy(alpha = alpha.coerceIn(0f, 1f)),
+                topLeft = androidx.compose.ui.geometry.Offset(-grow, -grow + dy),
+                size = androidx.compose.ui.geometry.Size(this.size.width + grow * 2, this.size.height + grow * 2),
+                cornerRadius = CornerRadius(r + grow),
+            )
+        }
     }
 }

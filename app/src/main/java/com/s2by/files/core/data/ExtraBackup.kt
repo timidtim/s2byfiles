@@ -19,7 +19,12 @@ object ExtraBackup {
 
     /** Folders under the app files folder that hold pictures chosen in Appearance (wallpaper, folder picture, file type pictures). */
     private val IMAGE_DIRS = listOf("backgrounds", "folder-icons", "type-icons")
-    private const val MAX_IMAGE = 6L shl 20
+
+    /** The picture exactly as it is, as text for the backup. No size limit and no shrinking. Null only for a missing file. */
+    private fun encodeImage(file: File): String? {
+        if (!file.isFile) return null
+        return runCatching { Base64.encodeToString(file.readBytes(), Base64.NO_WRAP) }.getOrNull()
+    }
 
     private fun typed(type: String, value: JsonElement): JsonElement =
         JsonObject(mapOf("t" to JsonPrimitive(type), "v" to value))
@@ -105,15 +110,12 @@ object ExtraBackup {
         for (path in paths) {
             if (path.isEmpty()) continue
             val file = File(path)
-            if (!file.isFile || file.length() > MAX_IMAGE) continue
-            runCatching { images[file.name] = JsonPrimitive(Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)) }
+            encodeImage(file)?.let { images[file.name] = JsonPrimitive(it) }
         }
         val dirImages = LinkedHashMap<String, JsonElement>()
         for (path in paths(values)) {
             val key = dirKey(path) ?: continue
-            val file = File(path)
-            if (!file.isFile || file.length() > MAX_IMAGE) continue
-            runCatching { dirImages[key] = JsonPrimitive(Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)) }
+            encodeImage(File(path))?.let { dirImages[key] = JsonPrimitive(it) }
         }
         return JsonObject(mapOf("prefs" to JsonObject(prefs), "images" to JsonObject(images), "dirImages" to JsonObject(dirImages)))
     }

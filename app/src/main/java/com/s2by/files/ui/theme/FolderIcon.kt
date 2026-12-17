@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Folder as OutlinedFolder
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material3.Icon
+import com.s2by.files.ui.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment

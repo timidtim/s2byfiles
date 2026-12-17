@@ -45,7 +45,7 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.s2by.files.ui.Icon
 import androidx.compose.material3.MaterialTheme
 import com.s2by.files.ui.theme.GlassModalBottomSheet
 import androidx.compose.material3.Surface

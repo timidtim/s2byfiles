@@ -48,7 +48,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
+import com.s2by.files.ui.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -113,19 +113,16 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AppearancePage(settings: StrataSettings, act: SettingsActions, onBack: () -> Unit) {
     var showColors by remember { mutableStateOf(false) }
-    var showIcons by remember { mutableStateOf(false) }
-    BackHandler(enabled = showColors || showIcons) { showColors = false; showIcons = false }
-    if (showIcons) {
-        IconsPage { showIcons = false }
-    } else if (showColors) {
+    BackHandler(enabled = showColors) { showColors = false }
+    if (showColors) {
         ColorsPage(settings, act) { showColors = false }
     } else {
-        AppearanceMain(settings, act, onBack, { showIcons = true }) { showColors = true }
+        AppearanceMain(settings, act, onBack) { showColors = true }
     }
 }
 
 @Composable
-private fun AppearanceMain(settings: StrataSettings, act: SettingsActions, onBack: () -> Unit, onOpenIcons: () -> Unit, onOpenColors: () -> Unit) {
+private fun AppearanceMain(settings: StrataSettings, act: SettingsActions, onBack: () -> Unit, onOpenColors: () -> Unit) {
     val a = settings.appearance
     var bgPicker by remember { mutableStateOf(0) }
     var folderPicker by remember { mutableStateOf(false) }
@@ -403,15 +400,6 @@ private fun AppearanceMain(settings: StrataSettings, act: SettingsActions, onBac
                         "Fill" to ControlStyle.switchFill, { ControlStyle.setSwitchFill(context, it) },
                         "Circle" to ControlStyle.switchKnob, { ControlStyle.setSwitchKnob(context, it) },
                     )
-                }
-            }
-        }
-        SettingsGroup("Icons") {
-            custom(title = "Presets", summary = "A look for every icon at once, or a random one") { IconPresetControls() }
-            custom(title = "Edit icons", summary = "The ones used most. Tap one to change it") {
-                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconStyleGrid()
-                    androidx.compose.material3.OutlinedButton(onClick = onOpenIcons) { Text("Customise all icons") }
                 }
             }
         }

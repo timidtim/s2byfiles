@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material3.Icon
+import com.s2by.files.ui.Icon
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Alignment
@@ -159,6 +159,14 @@ fun HomeScreenPage(back: () -> Unit) {
                     steps = 30,
                     valueLabel = { "${it.toInt()} dp" },
                     onChange = { HomeConfig.shadowDp = it.toInt(); HomeConfig.save(context) },
+                )
+                slider(
+                    title = "Shadow strength",
+                    value = HomeConfig.shadowStrength.toFloat(),
+                    range = 0f..100f,
+                    steps = 19,
+                    valueLabel = { "${it.toInt()}%" },
+                    onChange = { HomeConfig.shadowStrength = it.toInt(); HomeConfig.save(context) },
                 )
                 custom(title = "Shadow colour") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

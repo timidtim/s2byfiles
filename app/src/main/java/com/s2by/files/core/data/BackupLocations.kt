@@ -5,7 +5,7 @@ import java.io.File
 
 object BackupLocations {
 
-    const val MAX_BYTES = 32L shl 20
+    const val MAX_BYTES = 256L shl 20
 
     fun exportFolder(active: String, downloads: File): File {
         val here = active.takeIf { it.isNotBlank() && !RemoteUri.isRemote(it) }?.let(::File)

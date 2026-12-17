@@ -428,5 +428,6 @@
         <item quantity="one">Quick buttons hold %1$d, so %2$s moved to the menu</item>
         <item quantity="other">Quick buttons hold %1$d, so %2$s moved to the menu</item>
     </plurals>
+    <string name="settings_page_icons">Icons</string>
     <string name="settings_page_home">Home screen</string>
 </resources>

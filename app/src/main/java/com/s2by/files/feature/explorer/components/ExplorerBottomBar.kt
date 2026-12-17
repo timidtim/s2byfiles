@@ -38,7 +38,7 @@ import com.s2by.files.ui.theme.barAlpha
 import com.s2by.files.ui.theme.GlassKind
 import com.s2by.files.ui.theme.glassBlur
 import com.s2by.files.ui.theme.prewarmMenuBlur
-import androidx.compose.material3.Icon
+import com.s2by.files.ui.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme

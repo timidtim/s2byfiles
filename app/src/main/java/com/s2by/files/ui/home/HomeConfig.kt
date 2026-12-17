@@ -98,6 +98,8 @@ object HomeConfig {
     var shadowOn by mutableStateOf(false)
     var shadowDp by mutableStateOf(8)
     var shadowColor by mutableStateOf(0)
+    /** How dark the shadow is, 0..100. */
+    var shadowStrength by mutableStateOf(60)
     private var loaded = false
 
     private fun prefs(c: Context) = c.getSharedPreferences("home_card", Context.MODE_PRIVATE)
@@ -142,6 +144,7 @@ object HomeConfig {
         shadowOn = p.getBoolean("shadowOn", false)
         shadowDp = p.getInt("shadowDp", 8).coerceIn(0, 32)
         shadowColor = p.getInt("shadowColor", 0)
+        shadowStrength = p.getInt("shadowStrength", 60).coerceIn(0, 100)
         loaded = true
     }
 
@@ -159,7 +162,7 @@ object HomeConfig {
             .putBoolean("showModel", showModel).putBoolean("showRam", showRam).putBoolean("showCpu", showCpu)
             .putBoolean("showAndroid", showAndroid).putBoolean("showRom", showRom)
             .putString("customText", customText)
-            .putBoolean("shadowOn", shadowOn).putInt("shadowDp", shadowDp).putInt("shadowColor", shadowColor)
+            .putBoolean("shadowOn", shadowOn).putInt("shadowDp", shadowDp).putInt("shadowColor", shadowColor).putInt("shadowStrength", shadowStrength)
             .apply()
     }
 }
