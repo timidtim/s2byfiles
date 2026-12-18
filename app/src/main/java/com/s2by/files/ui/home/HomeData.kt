@@ -41,6 +41,8 @@ object HomeData {
 
     private val FILES = MediaStore.Files.getContentUri("external")
 
+    private val DOC_EXT = listOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "odt", "ods", "odp", "csv", "rtf", "epub", "md")
+
     private val DOC_MIMES = listOf("pdf", "msword", "officedocument", "ms-excel", "ms-powerpoint", "opendocument", "rtf", "epub")
 
     /** One pass over the media index; cheap enough to run once when the home screen opens. */
@@ -76,8 +78,10 @@ object HomeData {
             HomeKind.VIDEOS -> "${c.MEDIA_TYPE} = ${c.MEDIA_TYPE_VIDEO}"
             HomeKind.MUSIC -> "${c.MEDIA_TYPE} = ${c.MEDIA_TYPE_AUDIO}"
             HomeKind.APKS -> "(${c.MIME_TYPE} = 'application/vnd.android.package-archive' OR ${c.DATA} LIKE '%.apk')"
-            HomeKind.DOCS -> "(${c.MEDIA_TYPE} = ${c.MEDIA_TYPE_NONE} AND (${c.MIME_TYPE} LIKE 'text/%' OR " +
-                DOC_MIMES.joinToString(" OR ") { "${c.MIME_TYPE} LIKE '%$it%'" } + "))"
+            // Android 13 files documents under their own media type, so do not require "none"; go by mime and extension.
+            HomeKind.DOCS -> "(${c.MEDIA_TYPE} NOT IN (${c.MEDIA_TYPE_IMAGE}, ${c.MEDIA_TYPE_AUDIO}, ${c.MEDIA_TYPE_VIDEO}) AND (${c.MIME_TYPE} LIKE 'text/%' OR " +
+                DOC_MIMES.joinToString(" OR ") { "${c.MIME_TYPE} LIKE '%$it%'" } + " OR " +
+                DOC_EXT.joinToString(" OR ") { "${c.DATA} LIKE '%.$it'" } + "))"
             HomeKind.RECENT -> "${c.MIME_TYPE} IS NOT NULL"
         }
         val limit = if (kind == HomeKind.RECENT) 500 else Int.MAX_VALUE

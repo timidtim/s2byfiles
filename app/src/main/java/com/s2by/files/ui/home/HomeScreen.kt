@@ -140,22 +140,19 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val scan = ScanState.result
     // The categories card: every file of that kind, read from the media index.
-    var loadingKind by remember { mutableStateOf<HomeKind?>(null) }
-    fun openKind(k: HomeKind) {
-        if (loadingKind != null) return
-        loadingKind = k
-        scope.launch {
-            val files = withContext(Dispatchers.IO) { HomeData.category(context, k) }
-            val dir = k.folder?.let { File(rootPath, it) }?.takeIf { it.isDirectory }?.path
-            list = ListSpec(k.label, files = files, count = files.size, totalBytes = files.sumOf { it.size }, folder = dir, sortable = true)
-            loadingKind = null
-        }
-    }
+    var catKind by remember { mutableStateOf<HomeKind?>(null) }
+    val loadingKind: HomeKind? = null
+    fun openKind(k: HomeKind) { catKind = k }
     // A category was tapped before any scan existed: scan now, then open it.
     var wantCat by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(wantCat, scan) {
         val c = wantCat
         if (c != null && scan != null) { list = categorySpec(c, scan); wantCat = null }
+    }
+
+    catKind?.let { k ->
+        CategoryScreen(k, rootPath, onBack = { catKind = null }, onOpenFile = onOpenFile, onOpenFolder = onOpenFolder)
+        return
     }
 
     list?.let { spec ->
