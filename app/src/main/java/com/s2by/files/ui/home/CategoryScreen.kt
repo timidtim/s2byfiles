@@ -253,7 +253,12 @@ fun CategoryScreen(
         }
     }
 
-    val sizeOf = remember(files) { HashMap<String, Long>().also { m -> files?.forEach { m[it.path] = it.size } } }
+    val sizeOf = remember(files, apps) {
+        HashMap<String, Long>().also { m ->
+            files?.forEach { m[it.path] = it.size }
+            apps?.forEach { m["app:" + it.pkg] = it.bytes }
+        }
+    }
     val selectedBytes = selected.sumOf { sizeOf[it] ?: 0L }
     val folderPath = kind.folder?.let { File(rootPath, it) }?.takeIf { it.isDirectory }?.path
 
@@ -360,10 +365,10 @@ fun CategoryScreen(
                             )
                         }
                         HorizontalDivider()
-                        if (!showApps && entries.isNotEmpty()) DropdownMenuItem(
+                        if (entries.isNotEmpty()) DropdownMenuItem(
                             text = { Text(if (selected.size >= entries.size) "Clear selection" else "Select all") },
                             onClick = {
-                                selected = if (selected.size >= entries.size) emptySet() else entries.mapNotNull { it.file?.path }.toSet()
+                                selected = if (selected.size >= entries.size) emptySet() else entries.map { it.key }.toSet()
                                 menu = false
                             },
                         )
@@ -433,10 +438,35 @@ fun CategoryScreen(
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = {
-                        runCatching { IntentUtils.share(context, selected.map { FileItem.of(File(it)) }) }
+                        if (showApps) {
+                            val picked = (apps ?: emptyList()).filter { ("app:" + it.pkg) in selected }
+                            scope.launch {
+                                val outs = withContext(Dispatchers.IO) { picked.mapNotNull { exportApk(it, File(context.cacheDir, "apk-share")) } }
+                                if (outs.isEmpty()) toast("Could not read the APKs") else runCatching { IntentUtils.share(context, outs.map { FileItem.of(it) }) }
+                            }
+                        } else {
+                            runCatching { IntentUtils.share(context, selected.map { FileItem.of(File(it)) }) }
+                        }
                     }) { Icon(Icons.Rounded.Share, contentDescription = "Share") }
                     TextButton(onClick = { selected = emptySet() }) { Text("Clear") }
-                    Button(onClick = { trash(selected.toList()) }) { Text("Move to trash") }
+                    if (showApps) {
+                        TextButton(onClick = {
+                            val picked = (apps ?: emptyList()).filter { ("app:" + it.pkg) in selected }
+                            scope.launch {
+                                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "AppBackups")
+                                val n = withContext(Dispatchers.IO) { picked.count { exportApk(it, dir) != null } }
+                                toast("Saved $n to Download/AppBackups")
+                                selected = emptySet()
+                            }
+                        }) { Text("Backup") }
+                        Button(onClick = {
+                            val picked = (apps ?: emptyList()).filter { ("app:" + it.pkg) in selected && !it.system }
+                            picked.forEach { appAction(AppAction.UNINSTALL, it) }
+                            selected = emptySet()
+                        }) { Text("Uninstall") }
+                    } else {
+                        Button(onClick = { trash(selected.toList()) }) { Text("Move to trash") }
+                    }
                 }
             }
         }
@@ -488,12 +518,10 @@ private fun EntryItem(
         if (f != null) {
             if (selecting) onToggle() else onFileAction(FileAction.OPEN, f)
         } else {
-            menu = true
+            if (selecting) onToggle() else { menu = true }
         }
     }
-    val longClick: () -> Unit = {
-        if (e.file != null) onToggle() else { menu = true }
-    }
+    val longClick: () -> Unit = { onToggle() }
 
     @Composable
     fun Dots(boxSize: Dp, iconSize: Dp) {
@@ -536,7 +564,7 @@ private fun EntryItem(
             .padding(horizontal = 8.dp, vertical = if (compact) 4.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selecting && e.file != null) Checkbox(checked = checked, onCheckedChange = { onToggle() })
+        if (selecting) Checkbox(checked = checked, onCheckedChange = { onToggle() })
         val box = if (compact) 34.dp else 46.dp
         Box(Modifier.size(box).clip(RoundedCornerShape(10.dp)).background(cs.primary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
             EntryIcon(e, kind, if (compact) 24.dp else 32.dp)
