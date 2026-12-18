@@ -1,6 +1,6 @@
 package com.s2by.files.ui.home
 
-import android.content.ApplicationInfo
+import android.content.pm.ApplicationInfo
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
