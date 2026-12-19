@@ -8,7 +8,6 @@ import androidx.compose.runtime.LaunchedEffect
 import android.content.Intent
 import android.provider.Settings
 import com.s2by.files.ui.home.CardLook
-import com.s2by.files.ui.home.DEVICE_FX_NAMES
 import com.s2by.files.ui.home.ScanState
 import com.s2by.files.ui.home.StorageScan
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -203,20 +202,6 @@ fun HomeScreenPage(back: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(HomeConfig.chart == "pie", { HomeConfig.chart = "pie"; HomeConfig.save(context) }, { Text("Pie") })
                     FilterChip(HomeConfig.chart == "bar", { HomeConfig.chart = "bar"; HomeConfig.save(context) }, { Text("Bars") })
-                }
-            }
-            custom(title = "Animated background") {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DEVICE_FX_NAMES.forEachIndexed { i, name ->
-                        FilterChip(HomeConfig.deviceFx == i, { HomeConfig.deviceFx = i; HomeConfig.save(context) }, { Text(name) })
-                    }
-                }
-            }
-            if (HomeConfig.deviceFx != 0) custom(title = "Animation speed") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Slow", "Normal", "Fast").forEachIndexed { i, name ->
-                        FilterChip(HomeConfig.deviceFxSpeed == i, { HomeConfig.deviceFxSpeed = i; HomeConfig.save(context) }, { Text(name) })
-                    }
                 }
             }
             custom(title = "Colour set") {
