@@ -1,6 +1,7 @@
 package com.s2by.files.ui.home
 
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.runtime.setValue
@@ -95,12 +96,20 @@ fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit)
     val track = if (HomeConfig.trackColor != 0) Color(HomeConfig.trackColor) else cs.onSurface.copy(alpha = 0.12f)
     val pct = if (total > 0L) (used * 100 / total).toInt() else 0
     val bars = HomeConfig.chart == "bar"
+    val fxStyle = HomeConfig.deviceFx
+    val fxPhase = if (fxStyle != 0) rememberFxPhase() else null
+    val fxA = cs.primary
+    val fxB = cs.tertiary
+    val fxC = cs.secondary
     // The category breakdown is tucked away until the arrow is tapped.
     var expanded by remember { mutableStateOf(false) }
     val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "arrow")
 
     GlassCard(Modifier.fillMaxWidth(), onClick = onClick, radius = HomeConfig.radius("device").dp, look = "device") {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            (if (fxPhase != null) Modifier.drawBehind { drawDeviceFx(fxStyle, fxPhase.value, fxA, fxB, fxC) } else Modifier).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 DeviceInfoColumn(Modifier.weight(1f).padding(end = 8.dp))
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -144,6 +153,7 @@ fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit)
                                         start += sweep
                                     }
                                 }
+                                if (fxPhase != null) drawRingHud(fxPhase.value, fxA, fxB, Offset(size.width / 2f, size.height / 2f), d / 2f - stroke / 2f - 6.dp.toPx())
                             }
                             Text("$pct%", style = MaterialTheme.typography.titleLarge)
                         }

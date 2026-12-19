@@ -100,6 +100,10 @@ object HomeConfig {
     var shadowColor by mutableStateOf(0)
     /** How dark the shadow is, 0..100. */
     var shadowStrength by mutableStateOf(60)
+
+    /** Animated background of the device card: 0 off, see [DEVICE_FX_NAMES]. Speed 0 slow, 1 normal, 2 fast. */
+    var deviceFx by mutableStateOf(0)
+    var deviceFxSpeed by mutableStateOf(1)
     private var loaded = false
 
     private fun prefs(c: Context) = c.getSharedPreferences("home_card", Context.MODE_PRIVATE)
@@ -145,6 +149,8 @@ object HomeConfig {
         shadowDp = p.getInt("shadowDp", 8).coerceIn(0, 32)
         shadowColor = p.getInt("shadowColor", 0)
         shadowStrength = p.getInt("shadowStrength", 60).coerceIn(0, 100)
+        deviceFx = p.getInt("deviceFx", 0).coerceIn(0, DEVICE_FX_NAMES.size - 1)
+        deviceFxSpeed = p.getInt("deviceFxSpeed", 1).coerceIn(0, 2)
         loaded = true
     }
 
@@ -163,6 +169,7 @@ object HomeConfig {
             .putBoolean("showAndroid", showAndroid).putBoolean("showRom", showRom)
             .putString("customText", customText)
             .putBoolean("shadowOn", shadowOn).putInt("shadowDp", shadowDp).putInt("shadowColor", shadowColor).putInt("shadowStrength", shadowStrength)
+            .putInt("deviceFx", deviceFx).putInt("deviceFxSpeed", deviceFxSpeed)
             .apply()
     }
 }
