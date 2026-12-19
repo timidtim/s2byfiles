@@ -10,7 +10,9 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -20,11 +22,13 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Styles of the animated background on the device and storage card. 0 is off. */
-val DEVICE_FX_NAMES = listOf("Off", "HUD", "Aurora", "Circuit", "Grid")
+val DEVICE_FX_NAMES = listOf("Off", "HUD", "Aurora", "Circuit", "Grid", "Starfield", "Matrix", "Radar", "Ripples", "Fireflies", "Equalizer", "Plasma", "Helix")
 
 private const val TAU = (2.0 * PI).toFloat()
 
@@ -43,6 +47,14 @@ internal fun DrawScope.drawDeviceFx(style: Int, p: Float, a: Color, b: Color, c:
         2 -> aurora(p, a, b, c)
         3 -> circuit(p, a, b)
         4 -> neonGrid(p, a, b)
+        5 -> starfield(p, a, b, c)
+        6 -> matrixRain(p, a, b)
+        7 -> radar(p, a, b)
+        8 -> ripples(p, a, b)
+        9 -> fireflies(p, a, b, c)
+        10 -> equalizer(p, a, b)
+        11 -> plasma(p, a, b, c)
+        12 -> helix(p, a, b)
     }
 }
 
@@ -218,5 +230,170 @@ private fun DrawScope.neonGrid(p: Float, a: Color, b: Color) {
     val vx = w * 0.5f
     for (k in -10..10) {
         drawLine(a.copy(alpha = 0.2f), Offset(vx + k * w * 0.03f, horizon), Offset(vx + k * w * 0.16f, h), line)
+    }
+}
+
+/** A repeatable pseudo-random number in 0..1 for a given index. */
+private fun rnd(i: Int): Float {
+    val x = sin(i * 12.9898f + 78.233f) * 43758.547f
+    return x - floor(x)
+}
+
+/** Flying through space: stars stream out of the middle and streak as they pass. */
+private fun DrawScope.starfield(p: Float, a: Color, b: Color, c: Color) {
+    val w = size.width
+    val h = size.height
+    val center = Offset(w / 2f, h / 2f)
+    val maxR = hypot(w, h) / 2f
+    for (i in 0 until 70) {
+        val ang = rnd(i) * TAU
+        val f = (p * (1 + i % 3) + rnd(i + 100)) % 1f
+        val dir = Offset(cos(ang), sin(ang))
+        val r = f * f * maxR
+        val pos = center + dir * r
+        val tail = pos - dir * (f * 18.dp.toPx())
+        val col = when (i % 3) { 0 -> Color.White; 1 -> a; else -> b }
+        drawLine(col.copy(alpha = (f * 1.2f).coerceAtMost(0.85f)), tail, pos, (0.6f + f * 1.6f).dp.toPx(), StrokeCap.Round)
+    }
+    drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.12f), Color.Transparent), center, maxR * 0.4f), maxR * 0.4f, center)
+}
+
+/** Digital rain: columns of glowing blocks falling at different speeds. */
+private fun DrawScope.matrixRain(p: Float, a: Color, b: Color) {
+    val w = size.width
+    val h = size.height
+    val gap = 13.dp.toPx()
+    val cols = (w / gap).toInt()
+    val bw = 4.dp.toPx()
+    val bh = 7.dp.toPx()
+    for (i in 0 until cols) {
+        val k = 1 + i % 3
+        val trail = 70.dp.toPx() + rnd(i) * 60.dp.toPx()
+        val head = ((p * k + rnd(i + 50)) % 1f) * (h + trail)
+        val x = i * gap + gap / 2f - bw / 2f
+        for (j in 0 until 8) {
+            val y = head - j * 9.dp.toPx()
+            if (y < -bh || y > h) continue
+            val alpha = (1f - j / 8f) * 0.55f
+            val flicker = 0.7f + 0.3f * sin(p * TAU * 6f + i * 1.3f + j)
+            drawRect((if (j == 0) b else a).copy(alpha = if (j == 0) 0.9f else alpha * flicker), Offset(x, y), Size(bw, bh))
+        }
+    }
+}
+
+/** A radar: a sweeping beam over rings, and blips that light up when it passes and fade after. */
+private fun DrawScope.radar(p: Float, a: Color, b: Color) {
+    val w = size.width
+    val h = size.height
+    val center = Offset(w * 0.74f, h * 0.46f)
+    val radius = minOf(w * 0.24f, h * 0.42f)
+    val line = 1.dp.toPx()
+    for (i in 1..3) drawCircle(a.copy(alpha = 0.22f), radius * i / 3f, center, style = Stroke(line))
+    drawLine(a.copy(alpha = 0.2f), Offset(center.x - radius, center.y), Offset(center.x + radius, center.y), line)
+    drawLine(a.copy(alpha = 0.2f), Offset(center.x, center.y - radius), Offset(center.x, center.y + radius), line)
+    val sweep = p * 360f
+    rotate(sweep, center) {
+        for (s in 0 until 24) {
+            drawArc(
+                a.copy(alpha = 0.26f * (1f - s / 24f)), -s * 3f, 3.4f, true,
+                Offset(center.x - radius, center.y - radius), Size(radius * 2, radius * 2),
+            )
+        }
+        drawLine(b.copy(alpha = 0.9f), center, Offset(center.x + radius, center.y), 1.6.dp.toPx(), StrokeCap.Round)
+    }
+    for (i in 0 until 6) {
+        val ang = rnd(i + 7) * 360f
+        val dist = (0.25f + 0.7f * rnd(i + 21)) * radius
+        val delta = ((sweep - ang) % 360f + 360f) % 360f
+        val alpha = (1f - delta / 360f).let { it * it }
+        val rad = ang / 360f * TAU
+        val pos = Offset(center.x + cos(rad) * dist, center.y + sin(rad) * dist)
+        drawCircle(b.copy(alpha = 0.9f * alpha), (2f + 3f * alpha).dp.toPx(), pos)
+    }
+}
+
+/** Sonar: rings spreading out from two points and fading away. */
+private fun DrawScope.ripples(p: Float, a: Color, b: Color) {
+    val w = size.width
+    val h = size.height
+    val sources = listOf(Offset(w * 0.74f, h * 0.46f) to a, Offset(w * 0.18f, h * 0.82f) to b)
+    val maxR = hypot(w, h) * 0.55f
+    sources.forEachIndexed { s, (pos, col) ->
+        for (i in 0 until 4) {
+            val f = (p + i / 4f + s * 0.37f) % 1f
+            drawCircle(col.copy(alpha = (1f - f) * 0.4f), f * maxR, pos, style = Stroke((2.2f - f * 1.4f).dp.toPx()))
+        }
+        drawCircle(col.copy(alpha = 0.6f), 3.dp.toPx(), pos)
+    }
+}
+
+/** Glowing specks drifting about and twinkling. */
+private fun DrawScope.fireflies(p: Float, a: Color, b: Color, c: Color) {
+    val w = size.width
+    val h = size.height
+    for (i in 0 until 30) {
+        val x = rnd(i) * w + sin(p * TAU * (1 + i % 3) + i) * 22.dp.toPx()
+        val y = rnd(i + 40) * h + cos(p * TAU * (1 + (i + 1) % 3) + i * 2f) * 16.dp.toPx()
+        val tw = 0.5f + 0.5f * sin(p * TAU * (2 + i % 3) + i * 1.7f)
+        val col = when (i % 3) { 0 -> a; 1 -> b; else -> c }
+        val glow = (5f + 5f * tw).dp.toPx()
+        val pos = Offset(x, y)
+        drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.55f * tw + 0.1f), Color.Transparent), pos, glow), glow, pos)
+        drawCircle(Color.White.copy(alpha = 0.25f + 0.6f * tw), 1.3.dp.toPx(), pos)
+    }
+}
+
+/** Bars bouncing along the bottom edge like a sound meter. */
+private fun DrawScope.equalizer(p: Float, a: Color, b: Color) {
+    val w = size.width
+    val h = size.height
+    val bw = 5.dp.toPx()
+    val gap = 3.dp.toPx()
+    val n = (w / (bw + gap)).toInt()
+    val corner = CornerRadius(2.dp.toPx())
+    for (i in 0 until n) {
+        val v = (0.5f + 0.5f * sin(p * TAU * (1 + i % 3) + i * 0.6f)) * (0.6f + 0.4f * sin(p * TAU * 2f + i * 0.3f))
+        val bh = h * 0.38f * (0.12f + 0.88f * v.coerceIn(0f, 1f))
+        val x = i * (bw + gap) + gap / 2f
+        drawRoundRect(lerp(a, b, i / n.toFloat()).copy(alpha = 0.32f), Offset(x, h - bh), Size(bw, bh), corner)
+        drawRoundRect(Color.White.copy(alpha = 0.35f), Offset(x, h - bh), Size(bw, 2.dp.toPx()), corner)
+    }
+}
+
+/** Slow lava-lamp colour clouds. */
+private fun DrawScope.plasma(p: Float, a: Color, b: Color, c: Color) {
+    val w = size.width
+    val h = size.height
+    val cols = listOf(a, b, c, a)
+    for (i in 0 until 4) {
+        val k = 1 + i % 2
+        val pos = Offset(
+            w * (0.5f + 0.38f * sin(p * TAU * k + i * 1.7f)),
+            h * (0.5f + 0.4f * cos(p * TAU * (3 - k) + i * 2.3f)),
+        )
+        val r = w * (0.34f + 0.06f * sin(p * TAU * 2f + i))
+        drawCircle(Brush.radialGradient(listOf(cols[i].copy(alpha = 0.30f), Color.Transparent), pos, r), r, pos)
+    }
+}
+
+/** A double helix turning slowly along the bottom of the card. */
+private fun DrawScope.helix(p: Float, a: Color, b: Color) {
+    val w = size.width
+    val h = size.height
+    val base = h - 30.dp.toPx()
+    val amp = 14.dp.toPx()
+    val step = 9.dp.toPx()
+    var x = 8.dp.toPx()
+    var i = 0
+    while (x < w - 8.dp.toPx()) {
+        val ph = x / w * 3f * TAU - p * TAU * 2f
+        val y1 = base + amp * sin(ph)
+        val y2 = base - amp * sin(ph)
+        val depth = cos(ph)
+        drawLine(Color.White.copy(alpha = 0.10f + 0.08f * (1f - kotlin.math.abs(depth))), Offset(x, y1), Offset(x, y2), 1.dp.toPx())
+        drawCircle(a.copy(alpha = 0.45f + 0.4f * depth.coerceAtLeast(0f)), (2f + 1.6f * depth.coerceAtLeast(0f)).dp.toPx(), Offset(x, y1))
+        drawCircle(b.copy(alpha = 0.45f + 0.4f * (-depth).coerceAtLeast(0f)), (2f + 1.6f * (-depth).coerceAtLeast(0f)).dp.toPx(), Offset(x, y2))
+        x += step
+        i++
     }
 }
