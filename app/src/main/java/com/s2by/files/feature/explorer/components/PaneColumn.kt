@@ -76,7 +76,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.s2by.files.R
 import com.s2by.files.core.model.FileItem
+import com.s2by.files.core.model.SortBy
+import com.s2by.files.core.model.SortOrder
 import com.s2by.files.core.model.ViewMode
+import com.s2by.files.core.data.sortFor
 import com.s2by.files.feature.explorer.Pane
 import com.s2by.files.ui.LocalSettings
 import com.s2by.files.core.remote.RemoteUri
@@ -101,6 +104,7 @@ private data class FolderPage(
     val viaRoot: Boolean,
     val reveal: Set<String>,
     val revealSeq: Int,
+    val sort: SortOrder,
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -156,6 +160,7 @@ fun PaneColumn(
             viaRoot = state.viaRoot,
             reveal = state.reveal,
             revealSeq = state.revealSeq,
+            sort = LocalSettings.current.sortFor(state.path),
         )
         AnimatedContent(
             targetState = page,
@@ -198,6 +203,72 @@ private data class Flash(val paths: Set<String>, val seq: Int, val pulses: Int) 
     }
 }
 
+
+/** One line of a folder list: a group heading or a file. */
+private sealed interface ListRow { val key: String }
+
+private class HeaderRow(val label: String, val count: Int, override val key: String) : ListRow
+
+private class ItemRow(val item: FileItem) : ListRow {
+    override val key: String get() = item.path
+}
+
+private fun dayStart(ms: Long): Long {
+    val c = java.util.Calendar.getInstance()
+    c.timeInMillis = ms
+    c.set(java.util.Calendar.HOUR_OF_DAY, 0)
+    c.set(java.util.Calendar.MINUTE, 0)
+    c.set(java.util.Calendar.SECOND, 0)
+    c.set(java.util.Calendar.MILLISECOND, 0)
+    return c.timeInMillis
+}
+
+/** Today, Yesterday, This week, This month, then the month (and the year when it is not this one). */
+private fun dateGroup(ms: Long, now: Long): String {
+    val today = dayStart(now)
+    val day = dayStart(ms)
+    val days = Math.round((today - day) / 86_400_000.0).toInt()
+    if (days <= 0) return "Today"
+    if (days == 1) return "Yesterday"
+    if (days < 7) return "This week"
+    val a = java.util.Calendar.getInstance().apply { timeInMillis = now }
+    val b = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+    if (a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) && a.get(java.util.Calendar.MONTH) == b.get(java.util.Calendar.MONTH)) return "This month"
+    val fmt = if (a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR)) "MMMM" else "MMMM yyyy"
+    return java.text.SimpleDateFormat(fmt, java.util.Locale.getDefault()).format(java.util.Date(ms))
+}
+
+/** With the list sorted by date, puts a heading with a count in front of each run of items from the same day group. */
+private fun buildRows(items: List<FileItem>, sort: SortOrder): List<ListRow> {
+    if (sort.by != SortBy.DATE || items.isEmpty()) return items.map { ItemRow(it) }
+    val now = System.currentTimeMillis()
+    val groups = items.map { if (it.isDirectory && sort.dirsFirst) "Folders" else dateGroup(it.lastModified, now) }
+    val out = ArrayList<ListRow>(items.size + 8)
+    var i = 0
+    var run = 0
+    while (i < items.size) {
+        var j = i
+        while (j < items.size && groups[j] == groups[i]) j++
+        out.add(HeaderRow(groups[i], j - i, "\u0000hdr" + run++))
+        for (k in i until j) out.add(ItemRow(items[k]))
+        i = j
+    }
+    return out
+}
+
+@Composable
+private fun GroupHeader(label: String, count: Int) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).background(colors.surfaceContainer.copy(alpha = 0.55f))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label.uppercase(), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
+        Text(count.toString(), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FolderList(
@@ -219,7 +290,8 @@ private fun FolderList(
     val hasParent = folder.path != "/"
     val offset = if (hasParent) 1 else 0
     val saved = scrollMemory[folder.path]
-    val cameFromIndex = folder.cameFrom?.let { from -> folder.items.indexOfFirst { it.path == from } } ?: -1
+    val rows = remember(folder.items, folder.sort) { buildRows(folder.items, folder.sort) }
+    val cameFromIndex = folder.cameFrom?.let { from -> rows.indexOfFirst { it is ItemRow && it.item.path == from } } ?: -1
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = saved?.first ?: (cameFromIndex + offset - 2).coerceAtLeast(0),
         initialFirstVisibleItemScrollOffset = saved?.second ?: 0,
@@ -232,13 +304,13 @@ private fun FolderList(
     var flash by remember(folder.path) {
         mutableStateOf(if (folder.cameFrom != null) Flash(setOf(folder.cameFrom), seq = 1, pulses = 1) else Flash.NONE)
     }
-    val items by rememberUpdatedState(folder.items)
+    val items by rememberUpdatedState(rows)
 
     LaunchedEffect(folder.path, folder.revealSeq) {
         val targets = folder.reveal
         if (targets.isEmpty()) return@LaunchedEffect
         withFrameNanos { }
-        val index = items.indexOfFirst { it.path in targets }
+        val index = items.indexOfFirst { it is ItemRow && it.item.path in targets }
         if (index >= 0) {
             val row = index + offset
             val layout = listState.layoutInfo
@@ -283,7 +355,12 @@ private fun FolderList(
         if (folder.items.isEmpty()) {
             item(key = "empty", contentType = "empty") { EmptyFolder(folder.error) }
         }
-        items(folder.items, key = { it.path }, contentType = { "file" }) { item ->
+        items(rows, key = { it.key }, contentType = { if (it is HeaderRow) "header" else "file" }) { row ->
+            if (row is HeaderRow) {
+                GroupHeader(row.label, row.count)
+                return@items
+            }
+            val item = (row as ItemRow).item
             FileRow(
                 item = item,
                 selected = item.path in selected,
@@ -321,7 +398,8 @@ private fun FolderGrid(
     val hasParent = folder.path != "/"
     val offset = if (hasParent) 1 else 0
     val saved = scrollMemory[folder.path]
-    val cameFromIndex = folder.cameFrom?.let { from -> folder.items.indexOfFirst { it.path == from } } ?: -1
+    val rows = remember(folder.items, folder.sort) { buildRows(folder.items, folder.sort) }
+    val cameFromIndex = folder.cameFrom?.let { from -> rows.indexOfFirst { it is ItemRow && it.item.path == from } } ?: -1
     val gridState = rememberLazyGridState(
         initialFirstVisibleItemIndex = saved?.first ?: (cameFromIndex + offset - 2).coerceAtLeast(0),
         initialFirstVisibleItemScrollOffset = saved?.second ?: 0,
@@ -333,12 +411,12 @@ private fun FolderGrid(
     var flash by remember(folder.path) {
         mutableStateOf(if (folder.cameFrom != null) Flash(setOf(folder.cameFrom), seq = 1, pulses = 1) else Flash.NONE)
     }
-    val items by rememberUpdatedState(folder.items)
+    val items by rememberUpdatedState(rows)
     LaunchedEffect(folder.path, folder.revealSeq) {
         val targets = folder.reveal
         if (targets.isEmpty()) return@LaunchedEffect
         withFrameNanos { }
-        val index = items.indexOfFirst { it.path in targets }
+        val index = items.indexOfFirst { it is ItemRow && it.item.path in targets }
         if (index >= 0) {
             val cell = index + offset
             val layout = gridState.layoutInfo
@@ -375,7 +453,17 @@ private fun FolderGrid(
             if (folder.items.isEmpty()) {
                 item(key = "empty", contentType = "empty", span = { GridItemSpan(maxLineSpan) }) { EmptyFolder(folder.error) }
             }
-            items(folder.items, key = { it.path }, contentType = { "file" }) { item ->
+            items(
+                rows,
+                key = { it.key },
+                span = { GridItemSpan(if (it is HeaderRow) maxLineSpan else 1) },
+                contentType = { if (it is HeaderRow) "header" else "file" },
+            ) { row ->
+                if (row is HeaderRow) {
+                    GroupHeader(row.label, row.count)
+                    return@items
+                }
+                val item = (row as ItemRow).item
                 FileTile(
                     item = item,
                     selected = item.path in selected,
