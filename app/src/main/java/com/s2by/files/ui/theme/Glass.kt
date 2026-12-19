@@ -105,6 +105,7 @@ import androidx.compose.ui.unit.dp
 import com.s2by.files.core.model.AppearancePrefs
 import com.s2by.files.core.model.BackgroundMode
 import com.s2by.files.core.util.PerfLog
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -597,9 +598,14 @@ fun Modifier.glassDrawer(shape: Shape, drawerState: DrawerState): Modifier {
     LaunchedEffect(drawerState, radiusPx) {
         snapshotFlow { val o = offsetOrNull(); o != null && width > 0f && o > -width + 2f }
             .distinctUntilChanged()
-            .collect { moving ->
+            // collectLatest: a copy still being taken when the drawer closes (or reopens) is dropped, not shown late.
+            .collectLatest { moving ->
+                PerfLog.i("glass", "drawer moving=$moving")
                 snapshot = if (moving) runCatching { captureBlurred(view, null, radiusPx) }.getOrNull() else null
             }
+    }
+    LaunchedEffect(drawerState) {
+        snapshotFlow { drawerState.currentValue to drawerState.targetValue }.collect { PerfLog.i("glass", "drawer state ${it.first}->${it.second}") }
     }
     return this
         .onGloballyPositioned { coords = it; width = it.size.width.toFloat() }

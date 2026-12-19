@@ -45,7 +45,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -81,6 +80,8 @@ import com.s2by.files.core.model.FileItem
 import com.s2by.files.core.trash.RecycleBin
 import com.s2by.files.core.util.IntentUtils
 import com.s2by.files.ui.Icon
+import com.s2by.files.ui.theme.GlassDropdownMenu
+import com.s2by.files.ui.theme.prewarmMenuBlur
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -343,8 +344,8 @@ fun CategoryScreen(
                     Text(if (loading) "Loading\u2026" else subtitle, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.prewarmMenuBlur()) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
+                    GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         MenuHeader("View")
                         listOf("List", "Compact", "Grid").forEachIndexed { i, label ->
                             DropdownMenuItem(
@@ -433,8 +434,10 @@ fun CategoryScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        "${selected.size} selected  ·  ${Formatter.formatShortFileSize(context, selectedBytes)}",
+                        "${selected.size}  ·  ${Formatter.formatShortFileSize(context, selectedBytes)}",
                         style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = {
@@ -526,7 +529,7 @@ private fun EntryItem(
     @Composable
     fun Dots(boxSize: Dp, iconSize: Dp) {
         Box {
-            IconButton(onClick = { menu = true }, modifier = Modifier.size(boxSize)) {
+            IconButton(onClick = { menu = true }, modifier = Modifier.size(boxSize).prewarmMenuBlur()) {
                 Icon(Icons.Rounded.MoreVert, contentDescription = "More", tint = cs.onSurfaceVariant, modifier = Modifier.size(iconSize))
             }
             EntryMenu(menu, { menu = false }, e, onFileAction, onAppAction)
@@ -595,7 +598,7 @@ private fun EntryMenu(
     onAppAction: (AppAction, InstalledApp) -> Unit,
 ) {
     val context = LocalContext.current
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    GlassDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         val app = e.app
         val file = e.file
         if (app != null) {
