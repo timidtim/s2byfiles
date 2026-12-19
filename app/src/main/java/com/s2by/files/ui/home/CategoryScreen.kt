@@ -36,6 +36,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MoreVert
@@ -53,8 +55,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +70,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -184,8 +191,13 @@ fun CategoryScreen(
     var removed by remember { mutableStateOf(setOf<String>()) }
     var selected by remember { mutableStateOf(setOf<String>()) }
     var props by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(searching) { if (searching) runCatching { focus.requestFocus() } }
 
-    BackHandler { if (selected.isNotEmpty()) selected = emptySet() else onBack() }
+    fun closeSearch() { searching = false; query = "" }
+    BackHandler { if (selected.isNotEmpty()) selected = emptySet() else if (searching) closeSearch() else onBack() }
 
     val files by produceState<List<ScanFile>?>(null, kind, reload) {
         value = null
@@ -226,8 +238,8 @@ fun CategoryScreen(
         }
     }
 
-    val entries: List<Entry> = remember(kind, files, apps, removed, chip, sort, appSort, showApps) {
-        if (showApps) {
+    val entries: List<Entry> = remember(kind, files, apps, removed, chip, sort, appSort, showApps, query) {
+        val built: List<Entry> = if (showApps) {
             val a = (apps ?: emptyList()).filter { chip == "all" || (chip == "user" && !it.system) || (chip == "system" && it.system) }
             val s = when (appSort) {
                 1 -> a.sortedByDescending { it.bytes }
@@ -252,6 +264,8 @@ fun CategoryScreen(
                 Entry(it.path, file.name, file.parent.orEmpty().removePrefix(rootPath).ifEmpty { "/" }, date(it.modified), it.size, null, it)
             }
         }
+        val q = query.trim()
+        if (q.isEmpty()) built else built.filter { it.title.contains(q, true) || it.subtitle.contains(q, true) }
     }
 
     val sizeOf = remember(files, apps) {
@@ -336,12 +350,34 @@ fun CategoryScreen(
     Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { if (selecting) selected = emptySet() else onBack() }) {
+                IconButton(onClick = { if (selecting) selected = emptySet() else if (searching) closeSearch() else onBack() }) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                 }
-                Column(Modifier.weight(1f)) {
-                    Text(kind.label, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (loading) "Loading\u2026" else subtitle, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                if (searching) {
+                    TextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        placeholder = { Text("Search ${kind.label.lowercase()}") },
+                        trailingIcon = {
+                            IconButton(onClick = { if (query.isEmpty()) closeSearch() else query = "" }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                            }
+                        },
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                        ),
+                        modifier = Modifier.weight(1f).focusRequester(focus),
+                    )
+                } else {
+                    Column(Modifier.weight(1f)) {
+                        Text(kind.label, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (loading) "Loading\u2026" else subtitle, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                    }
+                    IconButton(onClick = { searching = true }) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
                 }
                 Box {
                     IconButton(onClick = { menu = true }, modifier = Modifier.prewarmMenuBlur()) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
@@ -400,7 +436,7 @@ fun CategoryScreen(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                    entries.isEmpty() -> Text("Nothing here", style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, modifier = Modifier.align(Alignment.Center))
+                    entries.isEmpty() -> Text(if (query.isNotBlank()) "No matches" else "Nothing here", style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, modifier = Modifier.align(Alignment.Center))
                     else -> {
                         val item: @Composable (Entry) -> Unit = { e ->
                             EntryItem(
