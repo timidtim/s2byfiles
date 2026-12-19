@@ -125,6 +125,7 @@ fun PaneColumn(
     modifier: Modifier = Modifier,
     displayPath: String? = null,
     pane: Pane = Pane.LEFT,
+    sort: SortOrder = LocalSettings.current.sortFor(state.path),
 ) {
     val motion = MaterialTheme.motionScheme
     val activate by rememberUpdatedState(onActivate)
@@ -160,7 +161,7 @@ fun PaneColumn(
             viaRoot = state.viaRoot,
             reveal = state.reveal,
             revealSeq = state.revealSeq,
-            sort = LocalSettings.current.sortFor(state.path),
+            sort = sort,
         )
         AnimatedContent(
             targetState = page,

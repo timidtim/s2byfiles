@@ -441,6 +441,7 @@ fun ExplorerScreen(
                     },
                     displayPath = if (RemoteUri.isRemote(state.path)) ui.displayPath(state.path) else null,
                     pane = pane,
+                    sort = effSettings.sortFor(state.path),
                 )
                 }
                 }
