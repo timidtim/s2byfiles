@@ -505,13 +505,13 @@ fun BackupPage(act: SettingsActions, activeFolder: String, onBack: () -> Unit) {
     val backups by produceState(emptyList<File>(), target, refresh) {
         value = withContext(Dispatchers.IO) { BackupLocations.find(listOf(target, File(downloads, "Strata"))) }
     }
-    var importing by remember { mutableStateOf<(suspend () -> String)?>(null) }
+    var importing by remember { mutableStateOf<(suspend () -> ByteArray)?>(null) }
     var importName by remember { mutableStateOf<String?>(null) }
     var resetting by remember { mutableStateOf(false) }
 
-    fun importText(read: suspend () -> String) {
+    fun importText(read: suspend () -> ByteArray) {
         scope.launch {
-            val message = runCatching { act.repo.importBackup(read()).also { com.s2by.files.ui.home.HomeConfig.reload(context); com.s2by.files.ui.ControlStyle.load(context); com.s2by.files.ui.IconStyles.load(context) } }
+            val message = runCatching { act.repo.importBackupBytes(read()).also { com.s2by.files.ui.home.HomeConfig.reload(context); com.s2by.files.ui.ControlStyle.load(context); com.s2by.files.ui.IconStyles.load(context) } }
                 .fold({ n -> trPlural(R.plurals.settings_restored, n, n) }, { e -> e.message ?: tr(R.string.settings_backup_read_failed) })
             snackbar.showSnackbar(message)
         }
@@ -525,7 +525,7 @@ fun BackupPage(act: SettingsActions, activeFolder: String, onBack: () -> Unit) {
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         val bytes = input.readNBytesCompat(BackupLocations.MAX_BYTES.toInt() + 1)
                         require(bytes.size <= BackupLocations.MAX_BYTES) { tr(R.string.settings_backup_too_big) }
-                        String(bytes, Charsets.UTF_8)
+                        bytes
                     } ?: throw IllegalArgumentException(tr(R.string.settings_backup_open_failed))
                 }
             }
@@ -537,11 +537,10 @@ fun BackupPage(act: SettingsActions, activeFolder: String, onBack: () -> Unit) {
             link(tr(R.string.settings_export), summary = tr(R.string.settings_export_summary, target.path), icon = Icons.Rounded.Upload, tint = Tint.PRIMARY) {
                 scope.launch {
                     val result = runCatching {
-                        val text = act.repo.exportBackup()
                         withContext(Dispatchers.IO) {
                             target.mkdirs()
                             val file = LocalFileAccess.file(File(target, SettingsBackup.fileName(System.currentTimeMillis())).path)
-                            LocalFileAccess.openOutput(file).use { it.write(text.toByteArray()) }
+                            LocalFileAccess.openOutput(file).use { act.repo.exportBackupZip(it) }
                             file
                         }
                     }
@@ -554,11 +553,11 @@ fun BackupPage(act: SettingsActions, activeFolder: String, onBack: () -> Unit) {
             backups.take(8).forEach { f ->
                 link(f.name, summary = "${f.parent} · ${Formatters.date(f.lastModified())}", icon = Icons.Rounded.SettingsBackupRestore) {
                     importName = f.name
-                    importing = { withContext(Dispatchers.IO) { LocalFileAccess.openInput(LocalFileAccess.file(f.path)).use { String(it.readBytes(), Charsets.UTF_8) } } }
+                    importing = { withContext(Dispatchers.IO) { LocalFileAccess.openInput(LocalFileAccess.file(f.path)).use { it.readBytes() } } }
                 }
             }
             link(tr(R.string.settings_choose_file), summary = tr(R.string.settings_choose_file_summary), icon = Icons.Rounded.FolderOpen) {
-                picker.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                picker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "text/plain", "application/octet-stream"))
             }
         }
         SettingsGroup(stringResource(R.string.settings_group_reset)) {

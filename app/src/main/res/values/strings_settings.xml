@@ -297,12 +297,12 @@
     <string name="settings_group_export">Export</string>
     <string name="settings_export_footer">Plugin trust and the folders you were last in are never exported.</string>
     <string name="settings_export">Export settings</string>
-    <string name="settings_export_summary">Saves a settings file in %1$s</string>
+    <string name="settings_export_summary">Saves a zip with your settings and pictures in %1$s</string>
     <string name="settings_saved">Saved %1$s</string>
     <string name="settings_save_failed">Couldn\'t save: %1$s</string>
     <string name="settings_group_import">Import</string>
     <string name="settings_choose_file">Choose a file…</string>
-    <string name="settings_choose_file_summary">A settings file from anywhere</string>
+    <string name="settings_choose_file_summary">A backup zip (or an old .json) from anywhere</string>
     <string name="settings_group_reset">Reset</string>
     <string name="settings_reset_all">Reset all settings</string>
     <string name="settings_reset_all_summary">Back to how s2byFiles was when installed. Bookmarks, storages and keys stay.</string>

@@ -12,7 +12,7 @@ object BackupLocations {
         return if (here != null && here.isDirectory && here.canWrite()) here else File(downloads, "Strata")
     }
 
-    fun isBackup(name: String): Boolean = name.startsWith("strata-settings") && name.endsWith(".json", ignoreCase = true)
+    fun isBackup(name: String): Boolean = name.startsWith("strata-settings") && (name.endsWith(".json", ignoreCase = true) || name.endsWith(".zip", ignoreCase = true))
 
     fun find(folders: List<File>): List<File> =
         folders.distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }

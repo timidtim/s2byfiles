@@ -89,5 +89,5 @@ object SettingsBackup {
     }
 
     fun fileName(epochMillis: Long): String =
-        "strata-settings-" + java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date(epochMillis)) + ".json"
+        "strata-settings-" + java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date(epochMillis)) + ".zip"
 }

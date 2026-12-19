@@ -79,7 +79,30 @@ object ExtraBackup {
             if (i <= 0) e else e.substring(0, i + 1) + remap(e.substring(i + 1), moved)
         }
 
-    fun collect(context: Context, values: Map<String, Any> = emptyMap()): JsonObject {
+    private fun homePaths(context: Context): List<String> {
+        val home = context.getSharedPreferences("home_card", Context.MODE_PRIVATE)
+        val out = ArrayList<String>()
+        home.getString("icon", "")?.let { out.add(it) }
+        for (entry in home.getString("looks", "").orEmpty().split(";")) {
+            val f = entry.split("|")
+            if (f.size == 5) out.add(f[2])
+        }
+        return out.filter { it.isNotEmpty() }
+    }
+
+    /** The pictures a backup needs, as files for a zip: entry name -> file. "images/<name>" and "pictures/<dir>/<name>". */
+    fun imageFiles(context: Context, values: Map<String, Any>): Map<String, File> {
+        val out = LinkedHashMap<String, File>()
+        for (path in homePaths(context)) File(path).takeIf { it.isFile }?.let { out["images/" + it.name] = it }
+        for (path in paths(values)) {
+            val key = dirKey(path) ?: continue
+            File(path).takeIf { it.isFile }?.let { out["pictures/$key"] = it }
+        }
+        return out
+    }
+
+    /** With [embed] false the pictures are left out of the text (a zip carries them as files). */
+    fun collect(context: Context, values: Map<String, Any> = emptyMap(), embed: Boolean = true): JsonObject {
         val prefs = LinkedHashMap<String, JsonElement>()
         for (name in FILES) {
             val all = context.getSharedPreferences(name, Context.MODE_PRIVATE).all
@@ -107,13 +130,13 @@ object ExtraBackup {
             val f = entry.split("|")
             if (f.size == 5) paths.add(f[2])
         }
-        for (path in paths) {
+        if (embed) for (path in paths) {
             if (path.isEmpty()) continue
             val file = File(path)
             encodeImage(file)?.let { images[file.name] = JsonPrimitive(it) }
         }
         val dirImages = LinkedHashMap<String, JsonElement>()
-        for (path in paths(values)) {
+        if (embed) for (path in paths(values)) {
             val key = dirKey(path) ?: continue
             encodeImage(File(path))?.let { dirImages[key] = JsonPrimitive(it) }
         }

@@ -358,6 +358,56 @@ class SettingsRepository(private val context: Context) {
         return SettingsBackup.encode(values, extra)
     }
 
+    /** A backup as a zip: settings.json plus the pictures as real files (images/ and pictures/). */
+    suspend fun exportBackupZip(out: java.io.OutputStream) {
+        val values = context.dataStore.data.first().asMap()
+            .filterKeys { it.name !in Keys.PRIVATE }
+            .mapKeys { it.key.name }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val extra = ExtraBackup.collect(context, values, embed = false)
+            val text = SettingsBackup.encode(values, extra)
+            java.util.zip.ZipOutputStream(out.buffered()).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("settings.json"))
+                zip.write(text.toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+                for ((name, file) in ExtraBackup.imageFiles(context, values)) {
+                    zip.putNextEntry(java.util.zip.ZipEntry(name))
+                    file.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+        }
+    }
+
+    /** Restores a zip backup or an older .json one. */
+    suspend fun importBackupBytes(bytes: ByteArray): Int {
+        val isZip = bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
+        if (!isZip) return importBackup(String(bytes, Charsets.UTF_8))
+        val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val entries = LinkedHashMap<String, ByteArray>()
+            java.util.zip.ZipInputStream(bytes.inputStream()).use { zin ->
+                while (true) {
+                    val e = zin.nextEntry ?: break
+                    if (!e.isDirectory) entries[e.name] = zin.readBytes()
+                }
+            }
+            val settings = entries["settings.json"]?.toString(Charsets.UTF_8)
+                ?: throw IllegalArgumentException(com.s2by.files.core.i18n.tr(com.s2by.files.R.string.settings_backup_not_strata))
+            fun b64(b: ByteArray) = kotlinx.serialization.json.JsonPrimitive(android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP))
+            val images = entries.filterKeys { it.startsWith("images/") }.mapKeys { it.key.removePrefix("images/") }.mapValues { b64(it.value) }
+            val pictures = entries.filterKeys { it.startsWith("pictures/") }.mapKeys { it.key.removePrefix("pictures/") }.mapValues { b64(it.value) }
+            val root = Json.parseToJsonElement(settings) as? kotlinx.serialization.json.JsonObject
+                ?: throw IllegalArgumentException(com.s2by.files.core.i18n.tr(com.s2by.files.R.string.settings_backup_not_strata))
+            val extra = (root["extra"] as? kotlinx.serialization.json.JsonObject) ?: kotlinx.serialization.json.JsonObject(emptyMap())
+            val newExtra = kotlinx.serialization.json.JsonObject(extra + mapOf(
+                "images" to kotlinx.serialization.json.JsonObject(images),
+                "dirImages" to kotlinx.serialization.json.JsonObject(pictures),
+            ))
+            kotlinx.serialization.json.JsonObject(root + ("extra" to newExtra)).toString()
+        }
+        return importBackup(text)
+    }
+
     suspend fun importBackup(text: String): Int {
         val values = SettingsBackup.decode(text).filterKeys { it !in Keys.PRIVATE }
         val moved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ExtraBackup.restoreDirImages(context, SettingsBackup.extra(text)) }
