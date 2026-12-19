@@ -230,6 +230,8 @@ class SettingsRepository(private val context: Context) {
             START_FOLDER, START_PATH, CONFLICT, UI_DENSITY, OPEN_DEFAULTS, EDITOR_THEME, APK_EXTRACT_DIR, APK_NAME_PATTERN,
             RENAME_HISTORY, RECENT_COLORS, PLUGIN_PINS, LAST_LEFT, LAST_RIGHT, RUN_COMMANDS, READER_THEME, READER_SPOTS, READER_MARKS,
             ACTION_LAYOUT, LOCK_DELAY, VAULT_LOCK_DELAY,
+            // Picture paths: without these here a restore skipped them, so the wallpaper never came back.
+            BG_IMAGE, FOLDER_IMAGE, TYPE_ICONS,
         )
 
         val PRIVATE: Set<String> = setOf(

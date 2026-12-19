@@ -448,6 +448,28 @@ private object BlurCache {
     }
 }
 
+/**
+ * Opens the drawer after the blurred copy of the app is ready, so the copy is taken while the screen is still, not in the middle of
+ * the drawer's slide. Waits at most a quarter of a second.
+ */
+@Composable
+fun rememberDrawerOpener(drawerState: DrawerState): () -> Unit {
+    val strength = LocalAppearance.current.blurOf(GlassKind.DRAWER)
+    val view = LocalView.current
+    val radiusPx = with(LocalDensity.current) { (4f + 36f * strength).dp.toPx() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    return {
+        scope.launch {
+            if (strength > 0f) {
+                BlurCache.warm(view, radiusPx)
+                runCatching { kotlinx.coroutines.withTimeout(250) { BlurCache.inflight?.await() } }
+            }
+            drawerState.open()
+        }
+        Unit
+    }
+}
+
 /** Put on a button that opens a menu: starts the blurred copy on press, so the menu opens with its blur ready. */
 @Composable
 fun Modifier.prewarmMenuBlur(): Modifier {
@@ -601,7 +623,13 @@ fun Modifier.glassDrawer(shape: Shape, drawerState: DrawerState): Modifier {
             // collectLatest: a copy still being taken when the drawer closes (or reopens) is dropped, not shown late.
             .collectLatest { moving ->
                 PerfLog.i("glass", "drawer moving=$moving")
-                snapshot = if (moving) runCatching { captureBlurred(view, null, radiusPx) }.getOrNull() else null
+                // A copy made just before the drawer started (see rememberDrawerOpener) is used as it is; only an edge swipe,
+                // which gives no warning, takes the copy while the drawer is already moving.
+                snapshot = if (moving) {
+                    BlurCache.fresh(radiusPx)
+                        ?: runCatching { BlurCache.inflight?.await() }.getOrNull()
+                        ?: runCatching { captureBlurred(view, null, radiusPx) }.getOrNull()
+                } else null
             }
     }
     LaunchedEffect(drawerState) {

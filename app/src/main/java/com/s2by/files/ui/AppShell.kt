@@ -211,6 +211,7 @@ fun AppShell(
     val app = context.applicationContext as Application
     val vm: ExplorerViewModel = viewModel(factory = ExplorerViewModel.factory(app))
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val openDrawer = com.s2by.files.ui.theme.rememberDrawerOpener(drawerState)
     val scope = rememberCoroutineScope()
     val stack = remember { RouteStack(app) }
     val route = stack.route
@@ -391,7 +392,7 @@ fun AppShell(
                 if (showHome) HomeScreen(
                     rootPath = root,
                     backEnabled = !drawerState.isOpen && route == Route.Files,
-                    onOpenDrawer = { scope.launch { drawerState.open() } },
+                    onOpenDrawer = openDrawer,
                     onOpenSearch = { stack.push(Route.Search(root)) },
                     onOpenFolder = { path ->
                         vm.openPath(vm.state.value.active, path)
@@ -410,7 +411,7 @@ fun AppShell(
                     onOpenWith = { openDialog = OpenDialog.OpenWith(it) },
                     onCompare = { a, b -> stack.push(Route.Compare(a.path, b.path)) },
                     onOpenSearch = { stack.push(Route.Search(it)) },
-                    onOpenDrawer = { scope.launch { drawerState.open() } },
+                    onOpenDrawer = openDrawer,
                     onHome = { showHome = true },
                     onCustomize = { tab -> stack.push(Route.Customize(tab)) },
                     drawerOpen = drawerState.isOpen || route != Route.Files,
