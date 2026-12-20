@@ -45,6 +45,7 @@ enum class ColorRole(
     SLIDER("xSlider", "Sliders", "The thumb and filled part of every settings slider", ColorGroup.CONTROLS, { it.primary }, { s, _ -> s }),
     SWITCH_ON("xSwitchOn", "Switches (on)", "The track of a switch that is turned on", ColorGroup.CONTROLS, { it.primary }, { s, _ -> s }),
     CHOICE_SELECTED("xChoice", "Selected option button", "The chosen button in rows like Light and Dark or Background", ColorGroup.CONTROLS, { it.primary }, { s, _ -> s }),
+    SELECTED_ITEMS("xSelected", "Selected items", "The fill and outline of files and folders you have selected", ColorGroup.CONTROLS, { it.primary }, { s, _ -> s }),
 
     SECONDARY("secondary", "Secondary", "Less prominent controls and filter chips", ColorGroup.SECONDARY, { it.secondary }, { s, c -> s.copy(secondary = c) }),
     ON_SECONDARY("onSecondary", "Text on secondary", "Icons and text on the secondary colour", ColorGroup.SECONDARY, { it.onSecondary }, { s, c -> s.copy(onSecondary = c) }),
@@ -99,6 +100,7 @@ data class ExtraColors(
     val switchOn: Color = Color.Unspecified,
     val switchOff: Color = Color.Unspecified,
     val choiceSelected: Color = Color.Unspecified,
+    val selectedItems: Color = Color.Unspecified,
 )
 
 val LocalExtraColors = staticCompositionLocalOf { ExtraColors() }
@@ -114,6 +116,7 @@ fun extraColors(scheme: ColorScheme, a: AppearancePrefs, dark: Boolean): ExtraCo
         switchOn = pick(ColorRole.SWITCH_ON),
         switchOff = pick(ColorRole.SWITCH_OFF),
         choiceSelected = pick(ColorRole.CHOICE_SELECTED),
+        selectedItems = pick(ColorRole.SELECTED_ITEMS),
     )
 }
 
@@ -141,6 +144,7 @@ enum class ColorPiece(
     SWITCH_OFF("Switch off", ColorRole.SWITCH_OFF, listOf(ColorRole.SWITCH_OFF), { listOf(it) }),
     SLIDER("Slider", ColorRole.SLIDER, listOf(ColorRole.SLIDER), { listOf(it) }),
     CHOICE("Selected option button", ColorRole.CHOICE_SELECTED, listOf(ColorRole.CHOICE_SELECTED), { listOf(it) }),
+    SELECTED("Selected items", ColorRole.SELECTED_ITEMS, listOf(ColorRole.SELECTED_ITEMS), { listOf(it) }),
     DELETE("Delete and errors", ColorRole.ERROR, listOf(ColorRole.ERROR, ColorRole.ON_ERROR), { listOf(it, onColor(it)) }),
 }
 

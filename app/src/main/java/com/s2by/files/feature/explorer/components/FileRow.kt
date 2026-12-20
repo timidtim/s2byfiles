@@ -46,7 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -78,6 +80,7 @@ import com.s2by.files.ui.theme.FolderIcon
 import com.s2by.files.ui.theme.KindPalette
 import com.s2by.files.ui.theme.rememberFolderConfig
 import com.s2by.files.ui.theme.LocalAppearance
+import com.s2by.files.ui.theme.LocalExtraColors
 import com.s2by.files.ui.theme.toShape
 import okio.Path.Companion.toPath
 
@@ -106,13 +109,16 @@ fun FileRow(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else 1f, motion.fastSpatialSpec(), label = "press")
+    val selectedColor = LocalExtraColors.current.selectedItems.takeOrElse { colors.primary }
     val background by animateColorAsState(
-        when {
-            selected -> colors.secondaryContainer
-            else -> Color.Transparent
-        },
+        if (selected) selectedColor.copy(alpha = 0.22f) else Color.Transparent,
         motion.defaultEffectsSpec(),
         label = "rowBg",
+    )
+    val outline by animateColorAsState(
+        if (selected) selectedColor else Color.Transparent,
+        motion.defaultEffectsSpec(),
+        label = "rowOutline",
     )
     val flash = rememberFlash(flashKey, flashPulses)
     val flashColor = colors.primary.copy(alpha = 0.32f)
@@ -126,6 +132,7 @@ fun FileRow(
             }
             .clip(MaterialTheme.shapes.medium)
             .background(background)
+            .border(2.dp, outline, MaterialTheme.shapes.medium)
             .drawBehind {
                 val a = flash.value
                 if (a > 0f) drawRect(flashColor, alpha = a)
@@ -134,7 +141,7 @@ fun FileRow(
             .padding(horizontal = 6.dp, vertical = rowPadDp.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Leading(item, selected, showThumbnail, iconSize, if (settings.behavior.iconTapSelects) onIconClick else null)
+        Leading(item, showThumbnail, iconSize, if (settings.behavior.iconTapSelects) onIconClick else null)
         Spacer(Modifier.width(if (iconDp <= 30) 8.dp else 10.dp))
         Column(Modifier.weight(1f)) {
             val rawTitle = remember(item.name, item.isDirectory, list.showExtensions) {
@@ -200,13 +207,16 @@ fun FileTile(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.95f else 1f, motion.fastSpatialSpec(), label = "press")
+    val selectedColor = LocalExtraColors.current.selectedItems.takeOrElse { colors.primary }
     val background by animateColorAsState(
-        when {
-            selected -> colors.secondaryContainer
-            else -> colors.surfaceContainerLow
-        },
+        if (selected) selectedColor.copy(alpha = 0.22f).compositeOver(colors.surfaceContainerLow) else colors.surfaceContainerLow,
         motion.defaultEffectsSpec(),
         label = "tileBg",
+    )
+    val outline by animateColorAsState(
+        if (selected) selectedColor else Color.Transparent,
+        motion.defaultEffectsSpec(),
+        label = "tileOutline",
     )
     val flash = rememberFlash(flashKey, flashPulses)
     val flashColor = colors.primary.copy(alpha = 0.32f)
@@ -221,6 +231,7 @@ fun FileTile(
             }
             .clip(MaterialTheme.shapes.large)
             .background(background)
+            .border(2.dp, outline, MaterialTheme.shapes.large)
             .drawBehind {
                 val a = flash.value
                 if (a > 0f) drawRect(flashColor, alpha = a)
@@ -255,11 +266,7 @@ fun FileTile(
                     .padding(4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                if (selected) {
-                    Box(Modifier.fillMaxSize().clip(CircleShape).background(colors.primary), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.explorer_selected), tint = colors.onPrimary, modifier = Modifier.size(14.dp))
-                    }
-                } else if (selecting) {
+                if (selecting && !selected) {
                     Box(Modifier.fillMaxSize().clip(CircleShape).border(2.dp, colors.outline, CircleShape).background(colors.surface.copy(alpha = 0.6f)))
                 }
             }
@@ -333,9 +340,7 @@ private fun thumbnailModel(item: FileItem): Any {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Leading(item: FileItem, selected: Boolean, showThumbnail: Boolean, iconSize: Dp, onIconClick: (() -> Unit)?) {
-    val motion = MaterialTheme.motionScheme
-    val colors = MaterialTheme.colorScheme
+private fun Leading(item: FileItem, showThumbnail: Boolean, iconSize: Dp, onIconClick: (() -> Unit)?) {
     val settings = LocalSettings.current
     val shape = settings.appearance.iconShape.toShape()
     val kind = FileKinds.of(item)
@@ -346,36 +351,21 @@ private fun Leading(item: FileItem, selected: Boolean, showThumbnail: Boolean, i
             .then(if (onIconClick != null) Modifier.clickable(onClickLabel = stringResource(R.string.common_select)) { onIconClick() } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        AnimatedContent(
-            targetState = selected,
-            transitionSpec = {
-                (scaleIn(motion.fastSpatialSpec(), initialScale = 0.6f) + fadeIn(motion.fastEffectsSpec()))
-                    .togetherWith(scaleOut(motion.fastSpatialSpec(), targetScale = 0.6f) + fadeOut(motion.fastEffectsSpec()))
-            },
-            label = "selectCheck",
-        ) { isSelected ->
-            when {
-                isSelected -> Box(
-                    Modifier.size(iconSize).clip(shape).background(colors.primary),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.explorer_selected), tint = colors.onPrimary)
-                }
-                showThumbnail && settings.list.thumbnails && (kind == FileKind.IMAGE || kind == FileKind.VIDEO) -> Box(
-                    Modifier.size(iconSize),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KindIcon(item, iconSize, shape)
-                    AsyncImage(
-                        model = thumbnailModel(item),
-                        contentDescription = item.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(iconSize).clip(shape),
-                    )
-                }
-                showThumbnail && settings.list.apkIcons && kind == FileKind.APK -> ApkIconOrKind(item, iconSize, shape)
-                else -> KindIcon(item, iconSize, shape)
+        when {
+            showThumbnail && settings.list.thumbnails && (kind == FileKind.IMAGE || kind == FileKind.VIDEO) -> Box(
+                Modifier.size(iconSize),
+                contentAlignment = Alignment.Center,
+            ) {
+                KindIcon(item, iconSize, shape)
+                AsyncImage(
+                    model = thumbnailModel(item),
+                    contentDescription = item.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(iconSize).clip(shape),
+                )
             }
+            showThumbnail && settings.list.apkIcons && kind == FileKind.APK -> ApkIconOrKind(item, iconSize, shape)
+            else -> KindIcon(item, iconSize, shape)
         }
     }
 }
