@@ -180,12 +180,14 @@ fun ExplorerScreen(
     }
     val activePath = ui.activePane.path
     val activeFolderConfig = rememberFolderConfig(activePath)
-    val effSettings = remember(ui.settings, activeFolderConfig, activePath) {
+    val effSettings = remember(ui.settings, activeFolderConfig, activePath, com.s2by.files.ui.home.ScanMode.on) {
+        // Scan mode (the Cleanup card) shows hidden files too.
+        val base = if (com.s2by.files.ui.home.ScanMode.on) ui.settings.copy(showHidden = true) else ui.settings
         val own = activeFolderConfig?.sort
-        if (own == null || ui.settings.folderSorts.containsKey(FolderSorts.key(activePath))) {
-            ui.settings
+        if (own == null || base.folderSorts.containsKey(FolderSorts.key(activePath))) {
+            base
         } else {
-            ui.settings.copy(folderSorts = ui.settings.folderSorts + (FolderSorts.key(activePath) to own))
+            base.copy(folderSorts = base.folderSorts + (FolderSorts.key(activePath) to own))
         }
     }
     val project by produceState<Project?>(null, activePath, ui.activePane.items) {
@@ -404,7 +406,15 @@ fun ExplorerScreen(
             val panes = if (dual) listOf(Pane.LEFT, Pane.RIGHT) else listOf(ui.active)
             for (pane in panes) {
                 val state = ui.pane(pane)
-                val visible = remember(state.items, effSettings, ui.query) { visibleItems(state, effSettings, ui.query) }
+                val scanOn = com.s2by.files.ui.home.ScanMode.on
+                com.s2by.files.ui.home.TrackFolderSizes(state.items)
+                val visible by remember(state.items, effSettings, ui.query, scanOn) {
+                    androidx.compose.runtime.derivedStateOf {
+                        // In scan mode every folder carries its counted size, so sorting by size works for folders too.
+                        if (scanOn) visibleItems(state.copy(items = com.s2by.files.ui.home.ScanMode.withSizes(state.items)), effSettings, ui.query)
+                        else visibleItems(state, effSettings, ui.query)
+                    }
+                }
                 val paneConfig = rememberFolderConfig(state.path)
                 FolderBackdrop(paneConfig, Modifier.weight(1f).fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {

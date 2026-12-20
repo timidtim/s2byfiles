@@ -316,10 +316,11 @@ fun flashDurationMs(pulses: Int): Long = (pulses * (FLASH_IN_MS + FLASH_OUT_MS) 
 @Composable
 private fun trailingInfo(item: FileItem, list: ListPrefs): String? {
     val linkLabel = stringResource(R.string.explorer_link)
-    return remember(item.isSymlink, item.isDirectory, item.size, list.showSize, list.sizeUnits, linkLabel) {
+    val scan = com.s2by.files.ui.home.ScanMode.on
+    return remember(item.isSymlink, item.isDirectory, item.size, list.showSize, list.sizeUnits, linkLabel, scan) {
         when {
             item.isSymlink -> linkLabel
-            item.isDirectory -> null
+            item.isDirectory -> if (scan && list.showSize && item.size > 0L) Formatters.size(item.size, list.sizeUnits) else null
             !list.showSize -> null
             else -> Formatters.size(item.size, list.sizeUnits)
         }

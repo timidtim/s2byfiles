@@ -220,7 +220,10 @@ fun AppShell(
         com.s2by.files.ui.home.HomeConfig.load(app)
         mutableStateOf(com.s2by.files.ui.home.HomeConfig.startOnHome)
     }
-    LaunchedEffect(showHome) { com.s2by.files.core.util.PerfLog.i("nav", if (showHome) "Home" else "file browser") }
+    LaunchedEffect(showHome) {
+        com.s2by.files.core.util.PerfLog.i("nav", if (showHome) "Home" else "file browser")
+        if (showHome) com.s2by.files.ui.home.ScanMode.end()
+    }
     fun clearToFiles() {
         showHome = false
         stack.clear()
@@ -401,6 +404,11 @@ fun AppShell(
                     onOpenFile = { actions.openFile(it) },
                     onOpenTrash = { actions.push(Route.RecycleBin) },
                     onOpenSettings = { actions.push(Route.Settings) },
+                    onScan = {
+                        com.s2by.files.ui.home.ScanMode.begin()
+                        vm.openPath(vm.state.value.active, root)
+                        showHome = false
+                    },
                     onCustomizeCard = { id ->
                         com.s2by.files.ui.home.HomeConfig.focus = id
                         stack.push(Route.HomeLook)

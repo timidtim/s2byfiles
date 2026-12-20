@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -306,6 +307,11 @@ private fun FolderList(
         mutableStateOf(if (folder.cameFrom != null) Flash(setOf(folder.cameFrom), seq = 1, pulses = 1) else Flash.NONE)
     }
     val items by rememberUpdatedState(rows)
+    // Scan mode: each row gets a bar showing its share of this folder.
+    val scan = com.s2by.files.ui.home.ScanMode.on
+    val scanTotal = remember(folder.items, scan) { if (scan) folder.items.sumOf { it.size } else 0L }
+    val barColor = com.s2by.files.ui.theme.LocalExtraColors.current.sizeFill.let { if (it == Color.Unspecified) MaterialTheme.colorScheme.primary else it }
+    val barShape = MaterialTheme.shapes.medium
 
     LaunchedEffect(folder.path, folder.revealSeq) {
         val targets = folder.reveal
@@ -371,16 +377,24 @@ private fun FolderList(
                 onClick = { if (selecting) onToggleSelect(item) else onOpen(item) },
                 onLongClick = { onItemMenu(item) },
                 onIconClick = { onToggleSelect(item) },
-                modifier = Modifier.animateItem(
-                    fadeInSpec = null,
-                    placementSpec = null,
-                    fadeOutSpec = motion.fastEffectsSpec(),
-                ),
+                modifier = Modifier
+                    .animateItem(
+                        fadeInSpec = null,
+                        placementSpec = null,
+                        fadeOutSpec = motion.fastEffectsSpec(),
+                    )
+                    .sizeBar(if (scanTotal > 0L && item.size > 0L) maxOf(item.size.toFloat() / scanTotal, 0.012f) else 0f, barColor, barShape),
             )
         }
     }
     }
 }
+
+/** A bar behind a row that fills [share] (0..1) of its width. */
+private fun Modifier.sizeBar(share: Float, color: Color, shape: androidx.compose.ui.graphics.Shape): Modifier =
+    if (share <= 0f) this else this.clip(shape).drawBehind {
+        drawRect(color.copy(alpha = 0.30f), size = androidx.compose.ui.geometry.Size(size.width * share.coerceAtMost(1f), size.height))
+    }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

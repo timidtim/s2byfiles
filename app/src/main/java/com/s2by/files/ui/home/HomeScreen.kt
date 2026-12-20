@@ -122,6 +122,7 @@ fun HomeScreen(
     onOpenFile: (FileItem) -> Unit,
     onOpenTrash: () -> Unit,
     onOpenSettings: () -> Unit = {},
+    onScan: () -> Unit = {},
     onCustomizeCard: (String) -> Unit = {},
 ) {
     androidx.compose.runtime.SideEffect { com.s2by.files.core.util.PerfLog.recomposed("HomeScreen") }
@@ -141,8 +142,6 @@ fun HomeScreen(
     val scan = ScanState.result
     // The categories card: every file of that kind, read from the media index.
     var catKind by remember { mutableStateOf<HomeKind?>(null) }
-    // The Cleanup card: browse the storage folder by folder with a bar behind each item showing the space it takes.
-    var analyzing by remember { mutableStateOf(false) }
     val loadingKind: HomeKind? = null
     fun openKind(k: HomeKind) { catKind = k }
     // A category was tapped before any scan existed: scan now, then open it.
@@ -154,11 +153,6 @@ fun HomeScreen(
 
     catKind?.let { k ->
         CategoryScreen(k, rootPath, onBack = { catKind = null }, onOpenFile = onOpenFile, onOpenFolder = onOpenFolder)
-        return
-    }
-
-    if (analyzing) {
-        StorageAnalyzerScreen(rootPath, onBack = { analyzing = false }, onOpenFile = onOpenFile, onOpenFolder = onOpenFolder)
         return
     }
 
@@ -282,7 +276,7 @@ fun HomeScreen(
                                         TileContent(Icons.Rounded.Delete, "Trash", trashSize?.let { Formatter.formatShortFileSize(context, it) } ?: "")
                                     }
                                 } else {
-                                    GlassCard(Modifier.fillMaxWidth().weight(1f), onClick = { analyzing = true }, radius = HomeConfig.radius("cleanup").dp, look = "cleanup") {
+                                    GlassCard(Modifier.fillMaxWidth().weight(1f), onClick = onScan, radius = HomeConfig.radius("cleanup").dp, look = "cleanup") {
                                         TileContent(Icons.Rounded.Storage, "Scan", "Cleanup")
                                     }
                                 }
