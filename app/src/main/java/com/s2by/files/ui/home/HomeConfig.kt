@@ -8,6 +8,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -28,7 +35,7 @@ object HomeConfig {
     var palette by mutableStateOf(0)
     /** Own colour per category (same order as [HOME_CATS]). 0 = use the palette. */
     var catColors by mutableStateOf(List(6) { 0 })
-    /** Cards switched off in Settings, by id: device, quick, recent, favorites, big. */
+    /** Cards switched off in Settings, by id (see [ALL_CARD_IDS]). */
     var hidden by mutableStateOf(emptySet<String>())
     /** Top-to-bottom order of the cards on the home screen. */
     var order by mutableStateOf(HOME_CARD_IDS)
@@ -41,6 +48,12 @@ object HomeConfig {
     var looks by mutableStateOf(emptyMap<String, CardLook>())
     /** Open the app on Home (true) or straight on the file browser. */
     var startOnHome by mutableStateOf(true)
+
+    /** The macro button: what it is called, its icon (a key of [MACRO_ICONS]), what it does ("none", "folder", "category" or "termux") and its target (a folder path, a HomeKind name or a Termux command). */
+    var macroName by mutableStateOf("Macro")
+    var macroIcon by mutableStateOf("play")
+    var macroKind by mutableStateOf("none")
+    var macroTarget by mutableStateOf("")
 
     fun look(id: String): CardLook = looks[id] ?: CardLook()
 
@@ -62,13 +75,13 @@ object HomeConfig {
 
     /** One corner radius for every card. */
     fun setAllRadii(c: Context, dp: Int) {
-        radii = listOf("device", "quick", "recent", "favorites", "big", "cleanup").associateWith { dp }
+        radii = ALL_CARD_IDS.associateWith { dp }
         save(c)
     }
 
     /** One background blur for every card, keeping each card's own colour, picture and opacity. */
     fun setAllBlur(c: Context, blur: Float) {
-        looks = looks + listOf("device", "quick", "recent", "favorites", "big", "cleanup").associateWith { look(it).copy(blur = blur) }
+        looks = looks + ALL_CARD_IDS.associateWith { look(it).copy(blur = blur) }
         save(c)
     }
 
@@ -120,6 +133,10 @@ object HomeConfig {
         val savedOrder = p.getString("order", "").orEmpty().split(",").filter { it in HOME_CARD_IDS }.distinct()
         order = savedOrder + HOME_CARD_IDS.filter { it !in savedOrder }
         startOnHome = p.getBoolean("startOnHome", true)
+        macroName = p.getString("macroName", "Macro").orEmpty()
+        macroIcon = p.getString("macroIcon", "play").orEmpty()
+        macroKind = p.getString("macroKind", "none").orEmpty()
+        macroTarget = p.getString("macroTarget", "").orEmpty()
         looks = p.getString("looks", "").orEmpty().split(";").mapNotNull { e ->
             val f = e.split("|")
             if (f.size != 5) return@mapNotNull null
@@ -162,6 +179,7 @@ object HomeConfig {
             .putBoolean("showModel", showModel).putBoolean("showRam", showRam).putBoolean("showCpu", showCpu)
             .putBoolean("showAndroid", showAndroid).putBoolean("showRom", showRom)
             .putString("customText", customText)
+            .putString("macroName", macroName).putString("macroIcon", macroIcon).putString("macroKind", macroKind).putString("macroTarget", macroTarget)
             .putBoolean("shadowOn", shadowOn).putInt("shadowDp", shadowDp).putInt("shadowColor", shadowColor).putInt("shadowStrength", shadowStrength)
             .apply()
     }
@@ -170,8 +188,34 @@ object HomeConfig {
 const val DEFAULT_RADIUS = 28
 const val DEFAULT_GLASS = 40
 
-/** Card ids in their default order. */
-val HOME_CARD_IDS = listOf("device", "quick", "recent", "favorites", "big", "cleanup")
+/** The cards above the bottom block, in their default order. These can be reordered in Settings. */
+val HOME_CARD_IDS = listOf("device", "quick", "favorites")
+
+/** The small cards in the block at the bottom: settings and macro on the left, trash and cleanup on the right. Their place is fixed. */
+val BLOCK_CARD_IDS = listOf("settings", "macro", "trash", "cleanup")
+
+val ALL_CARD_IDS = HOME_CARD_IDS + BLOCK_CARD_IDS
+
+/** Icons the macro button can wear. */
+val MACRO_ICONS: List<Triple<String, String, ImageVector>> = listOf(
+    Triple("play", "Play", Icons.Rounded.PlayArrow),
+    Triple("folder", "Folder", Icons.Rounded.Folder),
+    Triple("download", "Download", Icons.Rounded.Download),
+    Triple("image", "Image", Icons.Rounded.Image),
+    Triple("movie", "Video", Icons.Rounded.Movie),
+    Triple("music", "Music", Icons.Rounded.MusicNote),
+    Triple("doc", "Document", Icons.Rounded.Description),
+    Triple("android", "App", Icons.Rounded.Android),
+    Triple("search", "Search", Icons.Rounded.Search),
+    Triple("terminal", "Terminal", Icons.Rounded.Terminal),
+    Triple("storage", "Storage", Icons.Rounded.Storage),
+    Triple("settings", "Settings", Icons.Rounded.Settings),
+)
+
+fun macroIcon(key: String): ImageVector = (MACRO_ICONS.firstOrNull { it.first == key } ?: MACRO_ICONS[0]).third
+
+/** What the macro button can open as a category. */
+val MACRO_CATEGORIES: List<Pair<String, HomeKind>> = HomeKind.entries.map { it.label to it }
 
 /** Background of one card. colour 0 = none; opacity applies to colour and picture. */
 data class CardLook(val color: Int = 0, val image: String = "", val blur: Float = 0f, val opacity: Float = 1f)

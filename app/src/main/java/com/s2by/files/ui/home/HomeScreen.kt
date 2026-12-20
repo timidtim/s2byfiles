@@ -30,7 +30,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -108,7 +111,7 @@ private val QUICK_ACCESS = listOf(
     QuickItem("Recents", Icons.Rounded.History, HomeKind.RECENT),
 )
 
-/** The home dashboard: storage ring, file categories, recent files, favorites, biggest files and trash. */
+/** The home dashboard: storage ring, file categories, favorites, and a block of small cards (settings, macro, trash, cleanup). */
 @Composable
 fun HomeScreen(
     rootPath: String,
@@ -118,14 +121,13 @@ fun HomeScreen(
     onOpenFolder: (String) -> Unit,
     onOpenFile: (FileItem) -> Unit,
     onOpenTrash: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     onCustomizeCard: (String) -> Unit = {},
 ) {
     androidx.compose.runtime.SideEffect { com.s2by.files.core.util.PerfLog.recomposed("HomeScreen") }
     val context = LocalContext.current
     BackHandler(enabled = backEnabled) { (context as? Activity)?.finish() }
 
-    val recent by produceState<List<HomeFile>?>(null) { value = withContext(Dispatchers.IO) { HomeData.recent(context, 4) } }
-    val largest by produceState<List<HomeFile>?>(null) { value = withContext(Dispatchers.IO) { HomeData.largest(context, 4) } }
     val trashSize by produceState<Long?>(null, rootPath) {
         value = withContext(Dispatchers.IO) { runCatching { RecycleBin.forStorage(rootPath).totalSize() }.getOrDefault(0L) }
     }
@@ -134,13 +136,13 @@ fun HomeScreen(
     remember { HomeConfig.load(context) }
     val hidden = HomeConfig.hidden
 
-    fun open(f: HomeFile) = onOpenFile(FileItem.of(File(f.path)))
-
     var list by remember { mutableStateOf<ListSpec?>(null) }
     val scope = rememberCoroutineScope()
     val scan = ScanState.result
     // The categories card: every file of that kind, read from the media index.
     var catKind by remember { mutableStateOf<HomeKind?>(null) }
+    // The Cleanup card: browse the storage folder by folder with a bar behind each item showing the space it takes.
+    var analyzing by remember { mutableStateOf(false) }
     val loadingKind: HomeKind? = null
     fun openKind(k: HomeKind) { catKind = k }
     // A category was tapped before any scan existed: scan now, then open it.
@@ -155,155 +157,170 @@ fun HomeScreen(
         return
     }
 
+    if (analyzing) {
+        StorageAnalyzerScreen(rootPath, onBack = { analyzing = false }, onOpenFile = onOpenFile, onOpenFolder = onOpenFolder)
+        return
+    }
+
     list?.let { spec ->
         BackHandler { list = null }
         HomeListScreen(spec, rootPath, onBack = { list = null }, onOpenFile = onOpenFile, onOpenFolder = onOpenFolder)
         return
     }
 
+    fun toast(m: String) { android.widget.Toast.makeText(context, m, android.widget.Toast.LENGTH_SHORT).show() }
+    fun runMacro() {
+        val target = HomeConfig.macroTarget.trim()
+        when (HomeConfig.macroKind) {
+            "folder" -> if (target.isNotEmpty() && File(target).isDirectory) onOpenFolder(target) else toast("Folder not found")
+            "category" -> HomeKind.entries.firstOrNull { it.name == target }?.let { catKind = it }
+            "termux" -> if (target.isNotEmpty()) scope.launch {
+                when (val r = com.s2by.files.core.termux.TermuxBridge.run(context, com.s2by.files.core.termux.TermuxCommand.bash(target, background = false, label = HomeConfig.macroName))) {
+                    com.s2by.files.core.termux.TermuxRun.NotInstalled -> toast("Termux is not installed")
+                    com.s2by.files.core.termux.TermuxRun.NoPermission -> toast("Allow this app to run commands in Termux first")
+                    is com.s2by.files.core.termux.TermuxRun.Error -> toast(r.message)
+                    else -> Unit
+                }
+            }
+            else -> onCustomizeCard("macro")
+        }
+    }
+
     // Transparent so the app's custom background shows through and the glass cards have something to blur.
     androidx.compose.runtime.CompositionLocalProvider(LocalCardEdit provides onCustomizeCard) {
     Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, contentDescription = "Menu") }
-                    Text(
-                        "s2byFiles",
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.weight(1f).padding(start = 4.dp),
-                    )
-                    IconButton(onClick = onOpenSearch) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
-                }
-            }
-            for (id in HomeConfig.order) {
-                if (id in hidden) continue
-                when (id) {
-                    "device" -> {
-                    item(key = "device") { DeviceCard(rootPath, onCategory = { i ->
-                            val r = ScanState.result
-                            if (r != null) list = categorySpec(i, r) else { wantCat = i; scope.launch { ScanState.ensure(context, rootPath) } }
-                        }) { onOpenFolder(rootPath) } }
+        // The cards above the bottom block take the height they need; the block takes whatever is left, so the whole
+        // screen fits without scrolling. Only on a screen too small for that does the page scroll.
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            var topPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            val blockHeight = (maxHeight - with(density) { topPx.toDp() } - (4 + 12 + 16).dp).coerceAtLeast(BLOCK_MIN_HEIGHT)
+            Column(
+                Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+            ) {
+                Column(
+                    Modifier.onSizeChanged { topPx = it.height },
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, contentDescription = "Menu") }
+                        Text(
+                            "s2byFiles",
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.weight(1f).padding(start = 4.dp),
+                        )
+                        IconButton(onClick = onOpenSearch) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
                     }
-                    "quick" -> {
-                    item(key = "quick") {
-                        GlassCard(Modifier.fillMaxWidth(), radius = HomeConfig.radius("quick").dp, look = "quick") {
-                            Column(Modifier.padding(8.dp)) {
-                                for (row in QUICK_ACCESS.chunked(3)) {
-                                    Row(Modifier.fillMaxWidth()) {
-                                        for (q in row) QuickCell(q.label, q.icon, Modifier.weight(1f), busy = loadingKind == q.kind) { openKind(q.kind) }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    }
-                    "recent" -> {
-                    item(key = "recent") {
-                        GlassCard(Modifier.fillMaxWidth(), radius = HomeConfig.radius("recent").dp, look = "recent") {
-                            CardTitle("Recent", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 10.dp))
-                            val list = recent
-                            when {
-                                list == null -> Empty("")
-                                list.isEmpty() -> Empty("Nothing yet")
-                                else -> Row(
-                                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    val shown = list.take(4)
-                                    for (f in shown) RecentTile(f, Modifier.weight(1f)) { open(f) }
-                                    repeat(4 - shown.size) { Spacer(Modifier.weight(1f)) }
-                                }
-                            }
-                        }
-                    }
-                    }
-                    "favorites" -> {
-                    item(key = "favorites") {
-                        GlassCard(Modifier.fillMaxWidth(), radius = HomeConfig.radius("favorites").dp, look = "favorites") {
-                            CardTitle("Favorites", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 10.dp))
-                            if (bookmarks.isEmpty()) {
-                                Empty("Bookmark a folder to pin it here")
-                            } else {
-                                LazyRow(
-                                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    items(bookmarks, key = { it.path }) { b ->
-                                        Row(
-                                            Modifier
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-                                                .clickable { onOpenFolder(b.path) }
-                                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                                            Text(b.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    for (id in HomeConfig.order) {
+                        if (id in hidden) continue
+                        when (id) {
+                            "device" -> DeviceCard(rootPath, onCategory = { i ->
+                                val r = ScanState.result
+                                if (r != null) list = categorySpec(i, r) else { wantCat = i; scope.launch { ScanState.ensure(context, rootPath) } }
+                            }) { onOpenFolder(rootPath) }
+                            "quick" -> GlassCard(Modifier.fillMaxWidth(), radius = HomeConfig.radius("quick").dp, look = "quick") {
+                                Column(Modifier.padding(8.dp)) {
+                                    for (row in QUICK_ACCESS.chunked(3)) {
+                                        Row(Modifier.fillMaxWidth()) {
+                                            for (q in row) QuickCell(q.label, q.icon, Modifier.weight(1f), busy = loadingKind == q.kind) { openKind(q.kind) }
                                         }
                                     }
                                 }
                             }
-                        }
-                    }
-                    }
-                    "cleanup" -> {
-                        item(key = "cleanup") { CleanupCard(scan, ScanState.scanning, onScan = { scope.launch { ScanState.ensure(context, rootPath, force = true) } }) { list = it } }
-                    }
-                    "big" -> {
-                    item(key = "big") {
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            GlassCard(Modifier.weight(1.45f).fillMaxHeight(), radius = HomeConfig.radius("big").dp, look = "big") {
-                                CardTitle("Biggest files", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp))
-                                val list = largest
-                                when {
-                                    list == null -> Empty("")
-                                    list.isEmpty() -> Empty("Nothing yet")
-                                    else -> Column(Modifier.padding(bottom = 8.dp)) {
-                                        for (f in list) {
+                            "favorites" -> GlassCard(Modifier.fillMaxWidth(), radius = HomeConfig.radius("favorites").dp, look = "favorites") {
+                                CardTitle("Favorites", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 10.dp))
+                                if (bookmarks.isEmpty()) {
+                                    Empty("Bookmark a folder to pin it here")
+                                } else {
+                                    LazyRow(
+                                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        items(bookmarks, key = { it.path }) { b ->
                                             Row(
-                                                Modifier.fillMaxWidth().clickable { open(f) }.padding(horizontal = 20.dp, vertical = 8.dp),
+                                                Modifier
+                                                    .clip(RoundedCornerShape(16.dp))
+                                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                                    .clickable { onOpenFolder(b.path) }
+                                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             ) {
-                                                Text(f.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                                Text(
-                                                    Formatter.formatShortFileSize(context, f.size),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.padding(start = 8.dp),
-                                                )
+                                                Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                                Text(b.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                                             }
                                         }
                                     }
                                 }
                             }
-                            GlassCard(Modifier.weight(1f).fillMaxHeight(), onClick = onOpenTrash, radius = HomeConfig.radius("big").dp, look = "big") {
-                                Column(
-                                    Modifier.fillMaxSize().padding(16.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                ) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-                                    Text("Trash", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-                                    Text(
-                                        trashSize?.let { Formatter.formatShortFileSize(context, it) } ?: "",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                        }
+                    }
+                }
+                val leftShown = listOf("settings", "macro").filter { it !in hidden }
+                val rightShown = listOf("trash", "cleanup").filter { it !in hidden }
+                if (leftShown.isNotEmpty() || rightShown.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth().height(blockHeight), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (leftShown.isNotEmpty()) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for (id in leftShown) {
+                                if (id == "settings") {
+                                    GlassCard(Modifier.fillMaxWidth().weight(1f), onClick = onOpenSettings, radius = HomeConfig.radius("settings").dp, look = "settings") {
+                                        TileContent(Icons.Rounded.Settings, "Settings", null)
+                                    }
+                                } else {
+                                    val unset = HomeConfig.macroKind == "none"
+                                    GlassCard(Modifier.fillMaxWidth().weight(1f), onClick = { runMacro() }, radius = HomeConfig.radius("macro").dp, look = "macro") {
+                                        TileContent(macroIcon(HomeConfig.macroIcon), HomeConfig.macroName.ifBlank { "Macro" }, if (unset) "Tap to set up" else macroSummary())
+                                    }
                                 }
                             }
                         }
-                    }
+                        if (rightShown.isNotEmpty()) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for (id in rightShown) {
+                                if (id == "trash") {
+                                    GlassCard(Modifier.fillMaxWidth().weight(1f), onClick = onOpenTrash, radius = HomeConfig.radius("trash").dp, look = "trash") {
+                                        TileContent(Icons.Rounded.Delete, "Trash", trashSize?.let { Formatter.formatShortFileSize(context, it) } ?: "")
+                                    }
+                                } else {
+                                    GlassCard(Modifier.fillMaxWidth().weight(1f), onClick = { analyzing = true }, radius = HomeConfig.radius("cleanup").dp, look = "cleanup") {
+                                        TileContent(Icons.Rounded.Storage, "Scan", "Cleanup")
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
+    }
+}
+
+private val BLOCK_MIN_HEIGHT = 128.dp
+
+/** What the macro button does, in a few words. */
+private fun macroSummary(): String = when (HomeConfig.macroKind) {
+    "folder" -> File(HomeConfig.macroTarget.trim()).name.ifEmpty { "Folder" }
+    "category" -> HomeKind.entries.firstOrNull { it.name == HomeConfig.macroTarget }?.label ?: "Category"
+    "termux" -> "Termux"
+    else -> ""
+}
+
+/** The contents of one of the small cards at the bottom: an icon, a title and an optional line under it. */
+@Composable
+private fun TileContent(icon: ImageVector, title: String, subtitle: String?) {
+    Row(
+        Modifier.fillMaxSize().padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!subtitle.isNullOrEmpty()) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
@@ -392,24 +409,6 @@ internal fun Empty(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
     )
-}
-
-@Composable
-private fun RecentTile(file: HomeFile, modifier: Modifier, onClick: () -> Unit) {
-    val picture = file.mime.startsWith("image/") || file.mime.startsWith("video/")
-    Column(modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (picture) {
-                AsyncImage(model = File(file.path), contentDescription = file.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            } else {
-                Icon(Icons.Rounded.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-            }
-        }
-        Text(file.name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-    }
 }
 
 @Composable

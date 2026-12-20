@@ -400,6 +400,7 @@ fun AppShell(
                     },
                     onOpenFile = { actions.openFile(it) },
                     onOpenTrash = { actions.push(Route.RecycleBin) },
+                    onOpenSettings = { actions.push(Route.Settings) },
                     onCustomizeCard = { id ->
                         com.s2by.files.ui.home.HomeConfig.focus = id
                         stack.push(Route.HomeLook)

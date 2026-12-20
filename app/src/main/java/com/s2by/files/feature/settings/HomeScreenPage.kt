@@ -58,6 +58,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.s2by.files.feature.color.ColorPickerDialog
 import com.s2by.files.ui.home.HOME_CATS
+import com.s2by.files.ui.home.HomeKind
+import com.s2by.files.ui.home.MACRO_CATEGORIES
+import com.s2by.files.ui.home.MACRO_ICONS
 import com.s2by.files.ui.home.HOME_PALETTES
 import com.s2by.files.ui.home.HomeConfig
 import com.s2by.files.ui.home.homeColors
@@ -130,7 +133,7 @@ fun HomeScreenPage(back: () -> Unit) {
         sectionY[id]?.let { scroll.scrollTo(it) }
     }
     SettingsPageScaffold(title = "Home screen", onBack = back, scrollState = scroll) {
-        SettingsGroup(title = "Order") {
+        SettingsGroup(title = "Order of the top cards") {
             custom { CardOrderEditor(context) }
         }
         SettingsGroup(title = "All cards") {
@@ -252,23 +255,89 @@ fun HomeScreenPage(back: () -> Unit) {
             switch("Show card", "quick" !in HomeConfig.hidden, { HomeConfig.setShown(context, "quick", it) })
             layoutOf(context, "quick", bgActions)
         }
-        Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["recent"] = it.positionInParent().y.toInt() })
-        SettingsGroup(title = "Card 3 · Recent") {
-            switch("Show card", "recent" !in HomeConfig.hidden, { HomeConfig.setShown(context, "recent", it) })
-            layoutOf(context, "recent", bgActions)
-        }
         Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["favorites"] = it.positionInParent().y.toInt() })
-        SettingsGroup(title = "Card 4 · Favorites") {
+        SettingsGroup(title = "Card 3 · Favorites") {
             switch("Show card", "favorites" !in HomeConfig.hidden, { HomeConfig.setShown(context, "favorites", it) })
             layoutOf(context, "favorites", bgActions)
         }
-        Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["big"] = it.positionInParent().y.toInt() })
-        SettingsGroup(title = "Card 5 · Biggest files and trash") {
-            switch("Show card", "big" !in HomeConfig.hidden, { HomeConfig.setShown(context, "big", it) })
-            layoutOf(context, "big", bgActions)
+        Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["settings"] = it.positionInParent().y.toInt() })
+        SettingsGroup(title = "Bottom cards · Settings") {
+            switch("Show card", "settings" !in HomeConfig.hidden, { HomeConfig.setShown(context, "settings", it) })
+            layoutOf(context, "settings", bgActions)
+        }
+        Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["macro"] = it.positionInParent().y.toInt() })
+        SettingsGroup(title = "Bottom cards · Macro button") {
+            switch("Show card", "macro" !in HomeConfig.hidden, { HomeConfig.setShown(context, "macro", it) })
+            custom(title = "Name") {
+                OutlinedTextField(
+                    value = HomeConfig.macroName,
+                    onValueChange = { HomeConfig.macroName = it.take(20); HomeConfig.save(context) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            custom(title = "Icon") {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MACRO_ICONS.forEach { (key, label, icon) ->
+                        FilterChip(
+                            HomeConfig.macroIcon == key,
+                            { HomeConfig.macroIcon = key; HomeConfig.save(context) },
+                            { Text(label) },
+                            leadingIcon = { Icon(icon, contentDescription = null) },
+                        )
+                    }
+                }
+            }
+            custom(title = "What it does") {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("none" to "Nothing", "folder" to "Open a folder", "category" to "Open a category", "termux" to "Run in Termux").forEach { (kind, label) ->
+                        FilterChip(
+                            HomeConfig.macroKind == kind,
+                            {
+                                if (HomeConfig.macroKind != kind) HomeConfig.macroTarget = if (kind == "category") HomeKind.IMAGES.name else ""
+                                HomeConfig.macroKind = kind
+                                HomeConfig.save(context)
+                            },
+                            { Text(label) },
+                        )
+                    }
+                }
+            }
+            when (HomeConfig.macroKind) {
+                "folder" -> custom(title = "Folder path") {
+                    OutlinedTextField(
+                        value = HomeConfig.macroTarget,
+                        onValueChange = { HomeConfig.macroTarget = it; HomeConfig.save(context) },
+                        placeholder = { Text("/storage/emulated/0/Download") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                "category" -> custom(title = "Category") {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MACRO_CATEGORIES.forEach { (label, kind) ->
+                            FilterChip(HomeConfig.macroTarget == kind.name, { HomeConfig.macroTarget = kind.name; HomeConfig.save(context) }, { Text(label) })
+                        }
+                    }
+                }
+                "termux" -> custom(title = "Command") {
+                    OutlinedTextField(
+                        value = HomeConfig.macroTarget,
+                        onValueChange = { HomeConfig.macroTarget = it; HomeConfig.save(context) },
+                        placeholder = { Text("cd ~/project && git pull") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            layoutOf(context, "macro", bgActions)
+        }
+        Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["trash"] = it.positionInParent().y.toInt() })
+        SettingsGroup(title = "Bottom cards · Trash") {
+            switch("Show card", "trash" !in HomeConfig.hidden, { HomeConfig.setShown(context, "trash", it) })
+            layoutOf(context, "trash", bgActions)
         }
         Spacer(Modifier.height(0.dp).onGloballyPositioned { sectionY["cleanup"] = it.positionInParent().y.toInt() })
-        SettingsGroup(title = "Card 6 \u00B7 Cleanup") {
+        SettingsGroup(title = "Bottom cards · Cleanup (Scan)") {
             switch("Show card", "cleanup" !in HomeConfig.hidden, { HomeConfig.setShown(context, "cleanup", it) })
             layoutOf(context, "cleanup", bgActions)
         }
@@ -370,10 +439,7 @@ private fun SettingsGroupScope.layoutOf(context: android.content.Context, id: St
 private val CARD_NAMES = mapOf(
     "device" to "Device and storage",
     "quick" to "Categories",
-    "recent" to "Recent",
     "favorites" to "Favorites",
-    "big" to "Biggest files and trash",
-    "cleanup" to "Cleanup",
 )
 
 /** Tiles in home-screen order. Hold the handle and drag a tile up or down; the others slide out of the way. */
