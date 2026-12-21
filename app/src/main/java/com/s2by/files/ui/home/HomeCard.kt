@@ -100,14 +100,15 @@ fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit)
     val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "arrow")
 
     GlassCard(Modifier.fillMaxWidth(), onClick = onClick, radius = HomeConfig.radius("device").dp, look = "device") {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 DeviceInfoColumn(Modifier.weight(1f).padding(end = 8.dp))
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // No spacedBy here: a gap that exists only while the hidden list is still composed makes the card jump when the animation ends.
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (bars) {
                         Text("$pct%", style = MaterialTheme.typography.headlineMedium)
                         androidx.compose.animation.AnimatedVisibility(expanded) {
-                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             segs.forEachIndexed { i, seg ->
                                 Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onCategory(i) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(HOME_CATS[i].icon, contentDescription = HOME_CATS[i].label, tint = seg.color, modifier = Modifier.size(18.dp))
@@ -151,16 +152,18 @@ fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit)
                     Text(
                         "${Formatter.formatShortFileSize(context, used)} of ${Formatter.formatShortFileSize(context, total)}",
                         style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                     Text(
                         if (ScanState.scanning) "${Formatter.formatShortFileSize(context, free)} free  \u00B7  scanning\u2026" else "${Formatter.formatShortFileSize(context, free)} free",
                         style = MaterialTheme.typography.labelMedium,
                         color = cs.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
             }
             if (!bars) androidx.compose.animation.AnimatedVisibility(expanded) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     segs.forEachIndexed { i, seg ->
                         Row(
                             Modifier.clip(RoundedCornerShape(12.dp)).clickable { onCategory(i) }.background(seg.color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -173,7 +176,7 @@ fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit)
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Rounded.KeyboardArrowDown,
                     contentDescription = if (expanded) "Hide categories" else "Show categories",
