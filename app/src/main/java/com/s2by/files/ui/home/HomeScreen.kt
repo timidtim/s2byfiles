@@ -187,11 +187,12 @@ fun HomeScreen(
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val leftShown = listOf("settings", "macro").filter { it !in hidden }
             val rightShown = listOf("trash", "cleanup").filter { it !in hidden }
+            val screenHeight = maxHeight
             Column(
                 Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             ) {
                 FillBelow(
-                    available = maxHeight - (4 + 16).dp,
+                    available = screenHeight - (4 + 16).dp,
                     minBlock = BLOCK_MIN_HEIGHT,
                     gap = 12.dp,
                     hasBlock = leftShown.isNotEmpty() || rightShown.isNotEmpty(),
