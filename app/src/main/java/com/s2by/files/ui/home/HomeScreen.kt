@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.foundation.lazy.LazyRow
@@ -186,14 +185,18 @@ fun HomeScreen(
         // The cards above the bottom block take the height they need; the block takes whatever is left, so the whole
         // screen fits without scrolling. Only on a screen too small for that does the page scroll.
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            var topPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-            val blockHeight = (maxHeight - with(density) { topPx.toDp() } - (4 + 12 + 16).dp).coerceAtLeast(BLOCK_MIN_HEIGHT)
+            val leftShown = listOf("settings", "macro").filter { it !in hidden }
+            val rightShown = listOf("trash", "cleanup").filter { it !in hidden }
             Column(
                 Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             ) {
+                FillBelow(
+                    available = maxHeight - (4 + 16).dp,
+                    minBlock = BLOCK_MIN_HEIGHT,
+                    gap = 12.dp,
+                    hasBlock = leftShown.isNotEmpty() || rightShown.isNotEmpty(),
+                    top = {
                 Column(
-                    Modifier.onSizeChanged { topPx = it.height },
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -250,11 +253,9 @@ fun HomeScreen(
                         }
                     }
                 }
-                val leftShown = listOf("settings", "macro").filter { it !in hidden }
-                val rightShown = listOf("trash", "cleanup").filter { it !in hidden }
-                if (leftShown.isNotEmpty() || rightShown.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(Modifier.fillMaxWidth().height(blockHeight), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    },
+                    block = {
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (leftShown.isNotEmpty()) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             for (id in leftShown) {
                                 if (id == "settings") {
@@ -283,7 +284,8 @@ fun HomeScreen(
                             }
                         }
                     }
-                }
+                    },
+                )
             }
         }
     }
@@ -291,6 +293,43 @@ fun HomeScreen(
 }
 
 private val BLOCK_MIN_HEIGHT = 128.dp
+
+/**
+ * Lays out [top] at the height it needs, then [block] in whatever is left of [available] (never less than [minBlock]).
+ * Both are measured in one pass, so when [top] grows or shrinks in an animation the block follows in the same frame.
+ */
+@Composable
+private fun FillBelow(
+    available: androidx.compose.ui.unit.Dp,
+    minBlock: androidx.compose.ui.unit.Dp,
+    gap: androidx.compose.ui.unit.Dp,
+    hasBlock: Boolean,
+    top: @Composable () -> Unit,
+    block: @Composable () -> Unit,
+) {
+    androidx.compose.ui.layout.Layout(
+        content = {
+            Box { top() }
+            if (hasBlock) Box { block() }
+        },
+    ) { measurables, constraints ->
+        val w = constraints.maxWidth
+        val topPlaceable = measurables[0].measure(
+            androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity),
+        )
+        if (measurables.size < 2) {
+            layout(w, topPlaceable.height) { topPlaceable.placeRelative(0, 0) }
+        } else {
+            val gapPx = gap.roundToPx()
+            val blockHeight = maxOf(minBlock.roundToPx(), available.roundToPx() - topPlaceable.height - gapPx)
+            val blockPlaceable = measurables[1].measure(androidx.compose.ui.unit.Constraints.fixed(w, blockHeight))
+            layout(w, topPlaceable.height + gapPx + blockHeight) {
+                topPlaceable.placeRelative(0, 0)
+                blockPlaceable.placeRelative(0, topPlaceable.height + gapPx)
+            }
+        }
+    }
+}
 
 /** What the macro button does, in a few words. */
 private fun macroSummary(): String = when (HomeConfig.macroKind) {
