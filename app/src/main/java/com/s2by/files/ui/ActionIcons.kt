@@ -99,6 +99,11 @@ val SelectionAction.icon: ImageVector
         SelectionAction.RESTORE -> Icons.Rounded.Outbox
         SelectionAction.SHARE -> Icons.Rounded.Share
         SelectionAction.PROPERTIES -> Icons.Rounded.Info
+        SelectionAction.OPEN_WITH -> Icons.AutoMirrored.Rounded.OpenInNew
+        SelectionAction.EXTRACT -> Icons.Rounded.Unarchive
+        SelectionAction.CHECKSUM -> Icons.Rounded.Fingerprint
+        SelectionAction.SPLIT -> Icons.AutoMirrored.Rounded.CallSplit
+        SelectionAction.ENCRYPT -> Icons.Rounded.EnhancedEncryption
         SelectionAction.SELECT_ALL -> Icons.Rounded.SelectAll
         SelectionAction.INVERT -> Icons.Rounded.Flip
     }

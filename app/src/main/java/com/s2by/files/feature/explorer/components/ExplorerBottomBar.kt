@@ -115,6 +115,11 @@ class BottomBarActions(
     val onCustomize: (ToolbarTab) -> Unit = {},
     val onMoveToVault: () -> Unit = {},
     val onRestore: () -> Unit = {},
+    val onOpenWith: () -> Unit = {},
+    val onExtract: () -> Unit = {},
+    val onChecksum: () -> Unit = {},
+    val onSplit: () -> Unit = {},
+    val onEncrypt: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -134,6 +139,9 @@ fun ExplorerBottomBar(
     smaliFolder: Boolean = false,
     jarFile: Boolean = false,
     vault: Boolean = false,
+    extractable: Boolean = false,
+    plainFile: Boolean = false,
+    encrypted: Boolean = false,
     browse: Zoned<BrowseAction> = com.s2by.files.core.model.ActionLayout.DEFAULT_BROWSE,
     selection: Zoned<SelectionAction> = com.s2by.files.core.model.ActionLayout.DEFAULT_SELECTION,
     showHidden: Boolean = false,
@@ -168,7 +176,7 @@ fun ExplorerBottomBar(
             modifier = Modifier.fillMaxWidth(),
         ) { selecting ->
             if (selecting) {
-                val context = SelectionContext(selectionCount, selectedFiles, dual, remote, smaliFolder, jarFile, vault)
+                val context = SelectionContext(selectionCount, selectedFiles, dual, remote, smaliFolder, jarFile, vault, extractable, plainFile, encrypted)
                 SelectionActions(selectionCount, context, activeIsLeft, selection, actions)
             } else {
                 val context = BrowseContext(clipboard = clipboardCount > 0, termux = !remote, project = projectLabel != null)
@@ -342,6 +350,11 @@ private fun SelectionAction.run(a: BottomBarActions, dual: Boolean) = when (this
     SelectionAction.PROPERTIES -> a.onProperties()
     SelectionAction.SELECT_ALL -> a.onSelectAll()
     SelectionAction.INVERT -> a.onInvert()
+    SelectionAction.OPEN_WITH -> a.onOpenWith()
+    SelectionAction.EXTRACT -> a.onExtract()
+    SelectionAction.CHECKSUM -> a.onChecksum()
+    SelectionAction.SPLIT -> a.onSplit()
+    SelectionAction.ENCRYPT -> a.onEncrypt()
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

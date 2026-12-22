@@ -264,11 +264,7 @@ private fun summary(page: SettingsPage, s: StrataSettings, rootState: RootState)
     ).joinToString(separator())
     SettingsPage.TOOLBAR -> {
         val bar = s.actions.browse.zones[0].size
-        val quick = s.actions.sheet.zones[0].size
-        listOf(
-            trPlural(R.plurals.settings_summary_bar_buttons, bar, bar),
-            trPlural(R.plurals.settings_summary_quick_buttons, quick, quick),
-        ).joinToString(separator())
+        trPlural(R.plurals.settings_summary_bar_buttons, bar, bar)
     }
     SettingsPage.BEHAVIOR -> tr(R.string.settings_summary_start_in, tr(s.behavior.startFolder.label))
     SettingsPage.OPERATIONS -> listOf(

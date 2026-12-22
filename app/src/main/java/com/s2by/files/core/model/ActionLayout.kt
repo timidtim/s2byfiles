@@ -43,6 +43,11 @@ enum class SelectionAction(@StringRes val label: Int, val asks: Boolean = false)
     RESTORE(R.string.model_restore),
     SHARE(R.string.model_selection_share),
     PROPERTIES(R.string.model_selection_properties),
+    OPEN_WITH(R.string.model_sheet_open_with),
+    EXTRACT(R.string.model_sheet_extract),
+    CHECKSUM(R.string.model_sheet_checksum),
+    SPLIT(R.string.model_sheet_split),
+    ENCRYPT(R.string.explorer_encrypt_more),
     SELECT_ALL(R.string.model_browse_select_all),
     INVERT(R.string.model_selection_invert),
 }
@@ -88,6 +93,9 @@ data class SelectionContext(
     val smaliFolder: Boolean,
     val jarFile: Boolean,
     val vault: Boolean = false,
+    val extractable: Boolean = false,
+    val plainFile: Boolean = false,
+    val encrypted: Boolean = false,
 )
 
 data class SheetContext(
@@ -124,6 +132,9 @@ val SelectionAction.hint: Int?
         SelectionAction.BATCH_RENAME, SelectionAction.COMPRESS, SelectionAction.LINKS, SelectionAction.SHARE,
         SelectionAction.PROPERTIES, SelectionAction.VAULT -> R.string.model_hint_local_folders
         SelectionAction.RESTORE -> R.string.model_hint_in_vault
+        SelectionAction.OPEN_WITH, SelectionAction.CHECKSUM -> R.string.model_hint_files
+        SelectionAction.EXTRACT -> R.string.model_hint_local_archives
+        SelectionAction.SPLIT, SelectionAction.ENCRYPT -> R.string.model_hint_local_files
         else -> null
     }
 
@@ -169,6 +180,10 @@ fun SelectionAction.available(c: SelectionContext): Boolean = when (this) {
     SelectionAction.JAR_TO_DEX -> !c.remote && c.count == 1 && c.jarFile
     SelectionAction.VAULT -> !c.remote
     SelectionAction.RESTORE -> c.vault
+    SelectionAction.OPEN_WITH, SelectionAction.CHECKSUM -> c.count == 1 && c.files == 1
+    SelectionAction.EXTRACT -> !c.remote && c.count == 1 && c.files == 1 && c.extractable
+    SelectionAction.SPLIT -> !c.remote && c.count == 1 && c.files == 1 && c.plainFile
+    SelectionAction.ENCRYPT -> !c.remote && c.count == 1 && c.files == 1 && c.plainFile && !c.encrypted
 }
 
 fun SheetAction.available(c: SheetContext): Boolean = when (this) {
@@ -296,6 +311,7 @@ data class ActionLayout(
                     SelectionAction.RENAME, SelectionAction.BATCH_RENAME, SelectionAction.COPY_CLIPBOARD, SelectionAction.CUT_CLIPBOARD,
                     SelectionAction.COMPRESS, SelectionAction.MERGE, SelectionAction.COMPARE, SelectionAction.SMALI_TO_DEX,
                     SelectionAction.JAR_TO_DEX, SelectionAction.BOOKMARK, SelectionAction.LINKS, SelectionAction.VAULT, SelectionAction.SHARE,
+                    SelectionAction.OPEN_WITH, SelectionAction.EXTRACT, SelectionAction.CHECKSUM, SelectionAction.SPLIT, SelectionAction.ENCRYPT,
                     SelectionAction.PROPERTIES, SelectionAction.SELECT_ALL, SelectionAction.INVERT,
                 ),
                 emptyList(),

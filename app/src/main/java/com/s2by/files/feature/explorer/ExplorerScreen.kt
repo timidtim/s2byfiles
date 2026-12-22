@@ -101,8 +101,6 @@ import com.s2by.files.feature.explorer.components.EncryptDialog
 import com.s2by.files.feature.explorer.components.ExplorerBottomBar
 import com.s2by.files.feature.explorer.components.InputDialog
 import com.s2by.files.feature.explorer.components.InputSelection
-import com.s2by.files.feature.explorer.components.ItemActionSheet
-import com.s2by.files.feature.explorer.components.ItemActions
 import com.s2by.files.feature.explorer.components.MergeDialog
 import com.s2by.files.feature.explorer.components.PaneColumn
 import com.s2by.files.feature.explorer.components.TabChip
@@ -142,7 +140,6 @@ private sealed interface Dialog {
     data class Transfer(val move: Boolean) : Dialog
     data class JumpTo(val pane: Pane) : Dialog
     data class Rename(val pane: Pane, val item: FileItem) : Dialog
-    data class ItemSheet(val pane: Pane, val item: FileItem) : Dialog
     data class Checksum(val item: FileItem) : Dialog
     data class Properties(val items: List<FileItem>) : Dialog
     data class NewProject(val dir: String) : Dialog
@@ -240,6 +237,10 @@ fun ExplorerScreen(
         value = single != null && single.isDirectory && vm.hasSmali(ui.active, single)
     }
     val jarFile = single != null && !single.isDirectory && single.extension.equals("jar", ignoreCase = true)
+    val singleFile = single?.takeIf { !it.isDirectory }
+    val extractable = singleFile != null && com.s2by.files.core.archive.ArchiveManager.isExtractable(singleFile.name)
+    val plainFile = singleFile != null && !singleFile.isSymlink
+    val encryptedFile = singleFile != null && singleFile.name.endsWith(com.s2by.files.core.crypto.FileCipher.EXTENSION, ignoreCase = true)
 
     fun selectionInOrder() = visibleItems(ui.activePane, effSettings, ui.query).filter { it.path in ui.activePane.selected }
 
@@ -336,6 +337,9 @@ fun ExplorerScreen(
                 smaliFolder = smaliFolder,
                 jarFile = jarFile,
                 vault = ui.isVault(ui.active),
+                extractable = extractable,
+                plainFile = plainFile,
+                encrypted = encryptedFile,
                 browse = ui.settings.actions.browse,
                 selection = ui.settings.actions.selection,
                 showHidden = ui.settings.showHidden,
@@ -392,6 +396,11 @@ fun ExplorerScreen(
                     onCustomize = onCustomize,
                     onMoveToVault = { vm.moveSelectionToVault(ui.active) },
                     onRestore = { vm.restoreFromVault(ui.active) },
+                    onOpenWith = { singleFile?.let { f -> withLocal(f) { onOpenWith(it) } } },
+                    onExtract = { singleFile?.let { f -> localOnly(f) { vm.extractArchive(ui.active, f) } } },
+                    onChecksum = { singleFile?.let { f -> withLocal(f) { dialog = Dialog.Checksum(it) } } },
+                    onSplit = { singleFile?.let { f -> localOnly(f) { dialog = Dialog.Split(ui.active, f) } } },
+                    onEncrypt = { singleFile?.let { f -> localOnly(f) { dialog = Dialog.Encrypt(ui.active, f) } } },
                 ),
             )
         },
@@ -562,47 +571,6 @@ fun ExplorerScreen(
             allowRecycle = remember(ui.active, ui.activePane.path, ui.activePane.viaRoot) { vm.canRecycle(ui.active) },
             onConfirm = { toBin -> vm.deleteSelection(ui.active, toBin); dialog = Dialog.None },
             onDismiss = { dialog = Dialog.None },
-        )
-        is Dialog.ItemSheet -> ItemActionSheet(
-            item = d.item,
-            smaliFolder = produceState(false, d.item.path) { value = d.item.isDirectory && vm.hasSmali(d.pane, d.item) }.value,
-            actions = ItemActions(
-                onSelect = { vm.setActive(d.pane); vm.toggleSelect(d.pane, d.item); dialog = Dialog.None },
-                onOpen = {
-                    dialog = Dialog.None
-                    handleOpen(d.pane, d.item)
-                },
-                onOpenWith = { dialog = Dialog.None; withLocal(d.item) { onOpenWith(it) } },
-                onOpenAsText = { dialog = Dialog.None; withLocal(d.item) { onOpenWithOpener(it, Opener.TEXT_EDITOR) } },
-                onHex = { dialog = Dialog.None; withLocal(d.item) { onOpenWithOpener(it, Opener.HEX_EDITOR) } },
-                onRename = { dialog = Dialog.Rename(d.pane, d.item) },
-                onShare = { dialog = Dialog.None; withLocal(d.item) { IntentUtils.share(context, listOf(it)) } },
-                onChecksum = { dialog = Dialog.None; withLocal(d.item) { dialog = Dialog.Checksum(it) } },
-                onExtract = { localOnly(d.item) { vm.extractArchive(d.pane, d.item); dialog = Dialog.None } },
-                onApkInfo = { dialog = Dialog.None; withLocal(d.item) { onOpenWithOpener(it, Opener.APK_VIEWER) } },
-                onView = { dialog = Dialog.None; withLocal(d.item) { onOpenWithOpener(it, Opener.ARCHIVE_VIEWER) } },
-                onSignApk = { localOnly(d.item) { dialog = Dialog.SignApk(d.item) } },
-                onCompress = { localOnly(d.item) { dialog = Dialog.CreateArchive(d.pane, listOf(d.item)) } },
-                onAddBookmark = { vm.addBookmarks(listOf(d.item.path)); dialog = Dialog.None },
-                onCreateLink = { localOnly(d.item) { dialog = Dialog.CreateLink(d.pane, listOf(d.item)) } },
-                onSplit = { localOnly(d.item) { dialog = Dialog.Split(d.pane, d.item) } },
-                onEncrypt = { localOnly(d.item) { dialog = Dialog.Encrypt(d.pane, d.item) } },
-                onDecrypt = { localOnly(d.item) { dialog = Dialog.Decrypt(d.pane, d.item) } },
-                onProperties = { localOnly(d.item) { dialog = Dialog.Properties(listOf(d.item)) } },
-                onDelete = {
-                    vm.setActive(d.pane)
-                    vm.clearSelection(d.pane)
-                    vm.toggleSelect(d.pane, d.item, sound = false)
-                    dialog = Dialog.Delete
-                },
-                onSmaliToDex = { localOnly(d.item) { dialog = Dialog.None; vm.smaliToDex(d.pane, d.item) } },
-                onJarToDex = { localOnly(d.item) { dialog = Dialog.None; vm.jarToDex(d.pane, d.item) } },
-                onMoveToVault = { localOnly(d.item) { dialog = Dialog.None; vm.moveToVault(d.pane, listOf(d.item)) } },
-                onRestore = { dialog = Dialog.None; vm.restoreFromVault(d.pane, listOf(d.item)) },
-            ),
-            onDismiss = { dialog = Dialog.None },
-            layout = ui.settings.actions.sheet,
-            onCustomize = { dialog = Dialog.None; onCustomize(ToolbarTab.SHEET) },
         )
         is Dialog.Checksum -> ChecksumDialog(item = d.item, onDismiss = { dialog = Dialog.None })
         is Dialog.Properties -> PropertiesSheet(

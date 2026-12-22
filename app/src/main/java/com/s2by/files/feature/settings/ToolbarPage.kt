@@ -82,7 +82,6 @@ import kotlinx.coroutines.launch
 enum class ToolbarTab(@StringRes val label: Int) {
     BROWSE(R.string.settings_tab_bottom_bar),
     SELECTION(R.string.settings_tab_selection),
-    SHEET(R.string.settings_tab_long_press),
 }
 
 private fun joinNames(names: List<String>): String = names.reduce { a, b -> tr(R.string.settings_toolbar_and, a, b) }
@@ -165,25 +164,6 @@ fun ToolbarPage(settings: StrataSettings, act: SettingsActions, onBack: () -> Un
                             onSpill = { list -> spilled(list.map { tr(it.label) }, R.plurals.settings_toolbar_spill_bar, ActionLayout.SELECTION_SLOTS) },
                         )
                         ResetButton { commit(layout.copy(selection = ActionLayout.DEFAULT_SELECTION)) }
-                    }
-                    ToolbarTab.SHEET -> {
-                        var preview by remember { mutableStateOf(layout.sheet) }
-                        SheetPreview(preview)
-                        SettingNote(stringResource(R.string.settings_toolbar_sheet_note))
-                        ZoneEditor(
-                            zoned = layout.sheet,
-                            caps = ActionLayout.SHEET_CAPS,
-                            styles = barStyles(sheet = true),
-                            buttons = { zone -> zoneButtons(zone, sheet = true) },
-                            label = { tr(it.label) },
-                            icon = { it.icon },
-                            scroll = scroll,
-                            onPreview = { preview = it },
-                            onChange = { commit(layout.copy(sheet = it)) },
-                            hint = { it.hint?.let { h -> tr(h) } },
-                            onSpill = { list -> spilled(list.map { tr(it.label) }, R.plurals.settings_toolbar_spill_quick, ActionLayout.QUICK_SLOTS) },
-                        )
-                        ResetButton { commit(layout.copy(sheet = ActionLayout.DEFAULT_SHEET)) }
                     }
                 }
             }
@@ -289,98 +269,3 @@ private fun BarPreview(buttons: List<PreviewButton>, selecting: Boolean) {
 private class PreviewItem(val key: String, val icon: ImageVector?, val label: String, val conditional: Boolean = false)
 
 class PreviewButton(val icon: ImageVector, val label: String, val conditional: Boolean)
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SheetPreview(sheet: Zoned<SheetAction>) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
-        color = colors.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().padding(top = 16.dp).testTag("toolbar-preview"),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Box(
-                Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .size(width = 32.dp, height = 4.dp)
-                    .clip(CircleShape)
-                    .background(colors.outlineVariant),
-            )
-            Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(44.dp).clip(MaterialShapes.Cookie6Sided.toShape()).background(colors.tertiaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.Description, contentDescription = null, tint = colors.onTertiaryContainer)
-                }
-                Column(Modifier.padding(start = 12.dp)) {
-                    Text(stringResource(R.string.settings_toolbar_sample_file), style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        stringResource(R.string.unit_kb, Formatters.number(12)) + separator() + stringResource(R.string.settings_toolbar_today),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-            }
-            val quick = sheet.zones[0]
-            AnimatedContent(targetState = quick.isEmpty()) { empty ->
-                if (empty) {
-                    Text(
-                        stringResource(R.string.settings_toolbar_no_quick),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                        textAlign = TextAlign.Center,
-                    )
-                } else {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        userScrollEnabled = false,
-                    ) {
-                        items(quick, key = { it.name }) { a ->
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = colors.primaryContainer,
-                                modifier = Modifier.animateItem().width(72.dp).height(64.dp),
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                    Icon(a.icon, contentDescription = null, tint = colors.onPrimaryContainer, modifier = Modifier.size(20.dp))
-                                    Text(
-                                        stringResource(a.label),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SheetGroup.entries.forEach { g ->
-                    val n = sheet.zones[1].count { it.group == g }
-                    PreviewChip(stringResource(g.title), n)
-                }
-                val hidden = sheet.zones[2].size
-                if (hidden > 0) PreviewChip(stringResource(R.string.settings_zone_hidden), hidden)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PreviewChip(label: String, count: Int) {
-    val colors = MaterialTheme.colorScheme
-    Surface(shape = CircleShape, color = colors.surfaceContainerHighest) {
-        Text(
-            "$label · ${Formatters.number(count.toLong())}",
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-        )
-    }
-}
