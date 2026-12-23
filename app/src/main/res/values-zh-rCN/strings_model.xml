@@ -21,7 +21,6 @@
     <string name="model_selection_move">移动</string>
     <string name="model_selection_delete">删除</string>
     <string name="model_selection_rename">重命名</string>
-    <string name="model_selection_batch_rename">批量重命名</string>
     <string name="model_selection_compress">压缩</string>
     <string name="model_selection_merge">合并文件</string>
     <string name="model_selection_compare">比较</string>

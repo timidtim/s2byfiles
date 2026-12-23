@@ -21,7 +21,6 @@
     <string name="model_selection_move">Move</string>
     <string name="model_selection_delete">Delete</string>
     <string name="model_selection_rename">Rename</string>
-    <string name="model_selection_batch_rename">Batch rename</string>
     <string name="model_selection_compress">Compress</string>
     <string name="model_selection_merge">Merge files</string>
     <string name="model_selection_compare">Compare</string>

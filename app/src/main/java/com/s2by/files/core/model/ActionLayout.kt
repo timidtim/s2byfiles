@@ -28,7 +28,6 @@ enum class SelectionAction(@StringRes val label: Int, val asks: Boolean = false)
     MOVE(R.string.model_selection_move),
     DELETE(R.string.model_selection_delete),
     RENAME(R.string.model_selection_rename),
-    BATCH_RENAME(R.string.model_selection_batch_rename, asks = true),
     COMPRESS(R.string.model_selection_compress, asks = true),
     MERGE(R.string.model_selection_merge, asks = true),
     COMPARE(R.string.model_selection_compare, asks = true),
@@ -120,12 +119,11 @@ val BrowseAction.hint: Int?
 @get:StringRes
 val SelectionAction.hint: Int?
     get() = when (this) {
-        SelectionAction.RENAME -> R.string.model_hint_one_item
         SelectionAction.MERGE -> R.string.model_hint_two_files
         SelectionAction.COMPARE -> R.string.model_hint_exactly_two
         SelectionAction.SMALI_TO_DEX -> R.string.model_hint_smali_folder
         SelectionAction.JAR_TO_DEX -> R.string.model_hint_jar_file
-        SelectionAction.BATCH_RENAME, SelectionAction.COMPRESS, SelectionAction.LINKS, SelectionAction.SHARE,
+        SelectionAction.COMPRESS, SelectionAction.LINKS, SelectionAction.SHARE,
         SelectionAction.PROPERTIES, SelectionAction.VAULT -> R.string.model_hint_local_folders
         SelectionAction.RESTORE -> R.string.model_hint_in_vault
         SelectionAction.OPEN_WITH, SelectionAction.CHECKSUM -> R.string.model_hint_files
@@ -137,7 +135,7 @@ val SelectionAction.hint: Int?
 /** Actions that only make sense for a particular selection; the optional second row shows just these. */
 val SelectionAction.contextual: Boolean
     get() = when (this) {
-        SelectionAction.RENAME, SelectionAction.MERGE, SelectionAction.COMPARE, SelectionAction.SMALI_TO_DEX,
+        SelectionAction.MERGE, SelectionAction.COMPARE, SelectionAction.SMALI_TO_DEX,
         SelectionAction.JAR_TO_DEX, SelectionAction.RESTORE, SelectionAction.OPEN_WITH, SelectionAction.EXTRACT,
         SelectionAction.CHECKSUM, SelectionAction.SPLIT, SelectionAction.ENCRYPT -> true
         else -> false
@@ -174,8 +172,9 @@ fun BrowseAction.available(c: BrowseContext): Boolean = when (this) {
 fun SelectionAction.available(c: SelectionContext): Boolean = when (this) {
     SelectionAction.COPY, SelectionAction.MOVE, SelectionAction.DELETE, SelectionAction.BOOKMARK,
     SelectionAction.SELECT_ALL, SelectionAction.INVERT -> true
-    SelectionAction.RENAME -> c.count == 1
-    SelectionAction.BATCH_RENAME, SelectionAction.COMPRESS, SelectionAction.LINKS, SelectionAction.SHARE,
+    // One item gets the plain rename dialog, several get batch rename (local only).
+    SelectionAction.RENAME -> c.count == 1 || !c.remote
+    SelectionAction.COMPRESS, SelectionAction.LINKS, SelectionAction.SHARE,
     SelectionAction.PROPERTIES -> !c.remote
     SelectionAction.MERGE -> !c.remote && c.files >= 2
     SelectionAction.COMPARE -> !c.remote && c.count == 2 && c.files == 2
@@ -312,7 +311,7 @@ data class ActionLayout(
             listOf(
                 listOf(SelectionAction.COPY, SelectionAction.MOVE, SelectionAction.DELETE, SelectionAction.RESTORE),
                 listOf(
-                    SelectionAction.RENAME, SelectionAction.BATCH_RENAME,
+                    SelectionAction.RENAME,
                     SelectionAction.COMPRESS, SelectionAction.MERGE, SelectionAction.COMPARE, SelectionAction.SMALI_TO_DEX,
                     SelectionAction.JAR_TO_DEX, SelectionAction.BOOKMARK, SelectionAction.LINKS, SelectionAction.VAULT, SelectionAction.SHARE,
                     SelectionAction.OPEN_WITH, SelectionAction.EXTRACT, SelectionAction.CHECKSUM, SelectionAction.SPLIT, SelectionAction.ENCRYPT,

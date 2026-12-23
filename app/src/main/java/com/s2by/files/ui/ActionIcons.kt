@@ -84,7 +84,6 @@ val SelectionAction.icon: ImageVector
         SelectionAction.MOVE -> Icons.AutoMirrored.Rounded.DriveFileMove
         SelectionAction.DELETE -> Icons.Rounded.Delete
         SelectionAction.RENAME -> Icons.Rounded.DriveFileRenameOutline
-        SelectionAction.BATCH_RENAME -> Icons.Rounded.FormatListNumbered
         SelectionAction.COMPRESS -> Icons.Rounded.FolderZip
         SelectionAction.MERGE -> Icons.AutoMirrored.Rounded.CallMerge
         SelectionAction.COMPARE -> Icons.Rounded.Compare

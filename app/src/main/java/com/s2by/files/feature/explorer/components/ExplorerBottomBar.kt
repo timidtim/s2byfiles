@@ -105,7 +105,6 @@ class BottomBarActions(
     val onBookmarks: () -> Unit,
     val onBookmarkFolder: () -> Unit,
     val onBookmarkSelection: () -> Unit,
-    val onBatchRename: () -> Unit,
     val onCreateLinks: () -> Unit,
     val onMerge: () -> Unit,
     val onCompare: () -> Unit,
@@ -349,7 +348,6 @@ private fun SelectionAction.run(a: BottomBarActions, dual: Boolean) = when (this
     SelectionAction.MOVE -> if (dual) a.onMoveToOther() else a.onCutToClipboard()
     SelectionAction.DELETE -> a.onDelete()
     SelectionAction.RENAME -> a.onRename()
-    SelectionAction.BATCH_RENAME -> a.onBatchRename()
     SelectionAction.COMPRESS -> a.onCompress()
     SelectionAction.MERGE -> a.onMerge()
     SelectionAction.COMPARE -> a.onCompare()

@@ -21,7 +21,6 @@
     <string name="model_selection_move">انتقال</string>
     <string name="model_selection_delete">حذف</string>
     <string name="model_selection_rename">تغییر نام</string>
-    <string name="model_selection_batch_rename">تغییر نام گروهی</string>
     <string name="model_selection_compress">فشرده‌سازی</string>
     <string name="model_selection_merge">ادغام فایل‌ها</string>
     <string name="model_selection_compare">مقایسه</string>

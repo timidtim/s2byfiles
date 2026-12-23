@@ -362,7 +362,10 @@ fun ExplorerScreen(
                     onCopyToClipboard = { vm.copySelectionToClipboard(ui.active, move = false) },
                     onCutToClipboard = { vm.copySelectionToClipboard(ui.active, move = true) },
                     onDelete = { dialog = Dialog.Delete },
-                    onRename = { selection.firstOrNull()?.let { dialog = Dialog.Rename(ui.active, it) } },
+                    onRename = {
+                        if (selection.count() == 1) dialog = Dialog.Rename(ui.active, selection.first())
+                        else if (selection.count() > 1) dialog = Dialog.BatchRename(ui.active, selectionInOrder())
+                    },
                     onCompress = { dialog = Dialog.CreateArchive(ui.active, selectionInOrder()) },
                     onShare = { IntentUtils.share(context, selection) },
                     onProperties = { dialog = Dialog.Properties(selection) },
@@ -370,7 +373,6 @@ fun ExplorerScreen(
                     onBookmarks = { dialog = Dialog.Bookmarks },
                     onBookmarkFolder = { vm.addBookmarks(listOf(ui.activePane.path)) },
                     onBookmarkSelection = { vm.addSelectionToBookmarks(ui.active) },
-                    onBatchRename = { dialog = Dialog.BatchRename(ui.active, selectionInOrder()) },
                     onCreateLinks = { dialog = Dialog.CreateLink(ui.active, selectionInOrder()) },
                     onMerge = { dialog = Dialog.Merge(ui.active, selectionInOrder().filterNot { it.isDirectory }) },
                     onCompare = {

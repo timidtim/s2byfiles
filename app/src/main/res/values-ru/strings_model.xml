@@ -21,7 +21,6 @@
     <string name="model_selection_move">Переместить</string>
     <string name="model_selection_delete">Удалить</string>
     <string name="model_selection_rename">Переименовать</string>
-    <string name="model_selection_batch_rename">Пакетное переименование</string>
     <string name="model_selection_compress">Сжать</string>
     <string name="model_selection_merge">Объединить файлы</string>
     <string name="model_selection_compare">Сравнить</string>
