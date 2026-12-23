@@ -4,7 +4,6 @@
     <string name="model_browse_forward">جلو</string>
     <string name="model_browse_new">جدید</string>
     <string name="model_browse_paste">جای‌گذاری</string>
-    <string name="model_browse_swap">جابه‌جایی پنل‌ها</string>
     <string name="model_browse_up">پوشه بالاتر</string>
     <string name="model_browse_home">خانه</string>
     <string name="model_browse_refresh">تازه‌سازی</string>
@@ -23,8 +22,6 @@
     <string name="model_selection_delete">حذف</string>
     <string name="model_selection_rename">تغییر نام</string>
     <string name="model_selection_batch_rename">تغییر نام گروهی</string>
-    <string name="model_selection_copy_clipboard">کپی در کلیپ‌بورد</string>
-    <string name="model_selection_cut_clipboard">برش در کلیپ‌بورد</string>
     <string name="model_selection_compress">فشرده‌سازی</string>
     <string name="model_selection_merge">ادغام فایل‌ها</string>
     <string name="model_selection_compare">مقایسه</string>
@@ -58,7 +55,6 @@
     <string name="model_hint_project">فقط داخل پوشه یک پروژه</string>
     <string name="model_hint_terminal">پوشه‌های محلی، با Termux</string>
     <string name="model_hint_one_item">وقتی یک مورد انتخاب شده باشد</string>
-    <string name="model_hint_two_panes">با دو پنل</string>
     <string name="model_hint_two_files">دو فایل یا بیشتر</string>
     <string name="model_hint_exactly_two">دقیقاً دو فایل</string>
     <string name="model_hint_smali_folder">یک پوشه smali</string>

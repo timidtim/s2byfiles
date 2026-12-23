@@ -4,7 +4,6 @@
     <string name="model_browse_forward">Forward</string>
     <string name="model_browse_new">New</string>
     <string name="model_browse_paste">Paste</string>
-    <string name="model_browse_swap">Swap panes</string>
     <string name="model_browse_up">Parent folder</string>
     <string name="model_browse_home">Home</string>
     <string name="model_browse_refresh">Refresh</string>
@@ -23,8 +22,6 @@
     <string name="model_selection_delete">Delete</string>
     <string name="model_selection_rename">Rename</string>
     <string name="model_selection_batch_rename">Batch rename</string>
-    <string name="model_selection_copy_clipboard">Copy to clipboard</string>
-    <string name="model_selection_cut_clipboard">Cut to clipboard</string>
     <string name="model_selection_compress">Compress</string>
     <string name="model_selection_merge">Merge files</string>
     <string name="model_selection_compare">Compare</string>
@@ -60,7 +57,6 @@
     <string name="model_hint_project">Only inside a project folder</string>
     <string name="model_hint_terminal">Local folders, with Termux</string>
     <string name="model_hint_one_item">One item selected</string>
-    <string name="model_hint_two_panes">With two panes</string>
     <string name="model_hint_two_files">Two or more files</string>
     <string name="model_hint_exactly_two">Exactly two files</string>
     <string name="model_hint_smali_folder">One smali folder</string>

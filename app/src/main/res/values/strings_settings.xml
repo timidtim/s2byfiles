@@ -339,6 +339,8 @@
     <string name="settings_license_pdfium">BSD-3-Clause and Apache-2.0; its FreeType, HarfBuzz, ICU, libjpeg-turbo, OpenJPEG, Little CMS, libpng and zlib keep their own licenses</string>
     <string name="settings_credit_sounds">Interface sounds and illustrations</string>
     <string name="settings_credit_sounds_license">Made with ElevenLabs (elevenlabs.io)</string>
+    <string name="settings_toolbar_context_row">Context row</string>
+    <string name="settings_toolbar_context_row_summary">A second row under the bar with actions that only apply to what's selected, like Rename, Open with, Extract or Restore. They leave the bar and the More menu.</string>
     <string name="settings_toolbar_subtitle">Long-press a row and drag it</string>
     <string name="settings_tab_bottom_bar">Bottom bar</string>
     <string name="settings_tab_selection">Selection</string>

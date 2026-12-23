@@ -63,7 +63,6 @@ val BrowseAction.icon: ImageVector
         BrowseAction.FORWARD -> Icons.AutoMirrored.Rounded.ArrowForward
         BrowseAction.NEW -> Icons.Rounded.Add
         BrowseAction.PASTE -> Icons.Rounded.ContentPaste
-        BrowseAction.SWAP -> Icons.Rounded.SwapHoriz
         BrowseAction.UP -> Icons.Rounded.ArrowUpward
         BrowseAction.HOME -> Icons.Rounded.Home
         BrowseAction.REFRESH -> Icons.Rounded.Refresh
@@ -86,8 +85,6 @@ val SelectionAction.icon: ImageVector
         SelectionAction.DELETE -> Icons.Rounded.Delete
         SelectionAction.RENAME -> Icons.Rounded.DriveFileRenameOutline
         SelectionAction.BATCH_RENAME -> Icons.Rounded.FormatListNumbered
-        SelectionAction.COPY_CLIPBOARD -> Icons.Rounded.CopyAll
-        SelectionAction.CUT_CLIPBOARD -> Icons.Rounded.ContentCut
         SelectionAction.COMPRESS -> Icons.Rounded.FolderZip
         SelectionAction.MERGE -> Icons.AutoMirrored.Rounded.CallMerge
         SelectionAction.COMPARE -> Icons.Rounded.Compare

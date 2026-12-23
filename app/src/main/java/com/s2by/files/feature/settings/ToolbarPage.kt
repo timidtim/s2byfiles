@@ -75,6 +75,7 @@ import com.s2by.files.core.model.SelectionAction
 import com.s2by.files.core.model.SheetAction
 import com.s2by.files.core.model.SheetGroup
 import com.s2by.files.core.model.Zoned
+import com.s2by.files.core.model.contextual
 import com.s2by.files.core.model.hint
 import com.s2by.files.ui.icon
 import kotlinx.coroutines.launch
@@ -148,8 +149,16 @@ fun ToolbarPage(settings: StrataSettings, act: SettingsActions, onBack: () -> Un
                     }
                     ToolbarTab.SELECTION -> {
                         var preview by remember { mutableStateOf(layout.selection) }
-                        BarPreview(preview.zones[0].map { PreviewButton(it.icon, stringResource(it.label), it.hint != null) }, selecting = true)
+                        BarPreview(preview.zones[0].filter { !(layout.contextRow && it.contextual) }.map { PreviewButton(it.icon, stringResource(it.label), it.hint != null) }, selecting = true)
                         SettingNote(pluralStringResource(R.plurals.settings_toolbar_selection_note, ActionLayout.SELECTION_SLOTS, ActionLayout.SELECTION_SLOTS))
+                        SettingsGroup {
+                            switch(
+                                title = stringResource(R.string.settings_toolbar_context_row),
+                                checked = layout.contextRow,
+                                onChange = { commit(layout.copy(contextRow = it)) },
+                                summary = stringResource(R.string.settings_toolbar_context_row_summary),
+                            )
+                        }
                         ZoneEditor(
                             zoned = layout.selection,
                             caps = ActionLayout.SELECTION_CAPS,
@@ -237,6 +246,8 @@ private fun BarPreview(buttons: List<PreviewButton>, selecting: Boolean) {
                     buttons.forEach { b -> add(PreviewItem(b.label, b.icon, b.label, b.conditional)) }
                     add(PreviewItem("more", Icons.Rounded.MoreVert, moreLabel))
                 }
+                // Six buttons plus close, count and more need a smaller cell to fit the preview.
+                val itemSize = if (items.size > 7) 38.dp else 44.dp
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -248,7 +259,7 @@ private fun BarPreview(buttons: List<PreviewButton>, selecting: Boolean) {
                         Box(
                             Modifier
                                 .animateItem()
-                                .size(44.dp)
+                                .size(itemSize)
                                 .graphicsLayer { alpha = if (p.conditional) 0.4f else 1f }
                                 .semantics { contentDescription = description },
                             contentAlignment = Alignment.Center,

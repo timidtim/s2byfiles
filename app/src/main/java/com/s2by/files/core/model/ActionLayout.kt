@@ -8,7 +8,6 @@ enum class BrowseAction(@StringRes val label: Int) {
     FORWARD(R.string.model_browse_forward),
     NEW(R.string.model_browse_new),
     PASTE(R.string.model_browse_paste),
-    SWAP(R.string.model_browse_swap),
     UP(R.string.model_browse_up),
     HOME(R.string.model_browse_home),
     REFRESH(R.string.model_browse_refresh),
@@ -30,8 +29,6 @@ enum class SelectionAction(@StringRes val label: Int, val asks: Boolean = false)
     DELETE(R.string.model_selection_delete),
     RENAME(R.string.model_selection_rename),
     BATCH_RENAME(R.string.model_selection_batch_rename, asks = true),
-    COPY_CLIPBOARD(R.string.model_selection_copy_clipboard),
-    CUT_CLIPBOARD(R.string.model_selection_cut_clipboard),
     COMPRESS(R.string.model_selection_compress, asks = true),
     MERGE(R.string.model_selection_merge, asks = true),
     COMPARE(R.string.model_selection_compare, asks = true),
@@ -124,7 +121,6 @@ val BrowseAction.hint: Int?
 val SelectionAction.hint: Int?
     get() = when (this) {
         SelectionAction.RENAME -> R.string.model_hint_one_item
-        SelectionAction.COPY_CLIPBOARD, SelectionAction.CUT_CLIPBOARD -> R.string.model_hint_two_panes
         SelectionAction.MERGE -> R.string.model_hint_two_files
         SelectionAction.COMPARE -> R.string.model_hint_exactly_two
         SelectionAction.SMALI_TO_DEX -> R.string.model_hint_smali_folder
@@ -136,6 +132,15 @@ val SelectionAction.hint: Int?
         SelectionAction.EXTRACT -> R.string.model_hint_local_archives
         SelectionAction.SPLIT, SelectionAction.ENCRYPT -> R.string.model_hint_local_files
         else -> null
+    }
+
+/** Actions that only make sense for a particular selection; the optional second row shows just these. */
+val SelectionAction.contextual: Boolean
+    get() = when (this) {
+        SelectionAction.RENAME, SelectionAction.MERGE, SelectionAction.COMPARE, SelectionAction.SMALI_TO_DEX,
+        SelectionAction.JAR_TO_DEX, SelectionAction.RESTORE, SelectionAction.OPEN_WITH, SelectionAction.EXTRACT,
+        SelectionAction.CHECKSUM, SelectionAction.SPLIT, SelectionAction.ENCRYPT -> true
+        else -> false
     }
 
 @get:StringRes
@@ -160,7 +165,6 @@ fun <T : Enum<T>> Zoned<T>.spilledBy(item: T, after: Zoned<T>): List<T> =
     zones.firstOrNull().orEmpty().filter { it != item && after.zoneOf(it) > 0 }
 
 fun BrowseAction.available(c: BrowseContext): Boolean = when (this) {
-    BrowseAction.SWAP -> false
     BrowseAction.PASTE -> c.clipboard
     BrowseAction.TERMINAL -> c.termux
     BrowseAction.RUN_PROJECT -> c.project
@@ -173,7 +177,6 @@ fun SelectionAction.available(c: SelectionContext): Boolean = when (this) {
     SelectionAction.RENAME -> c.count == 1
     SelectionAction.BATCH_RENAME, SelectionAction.COMPRESS, SelectionAction.LINKS, SelectionAction.SHARE,
     SelectionAction.PROPERTIES -> !c.remote
-    SelectionAction.COPY_CLIPBOARD, SelectionAction.CUT_CLIPBOARD -> c.dual
     SelectionAction.MERGE -> !c.remote && c.files >= 2
     SelectionAction.COMPARE -> !c.remote && c.count == 2 && c.files == 2
     SelectionAction.SMALI_TO_DEX -> !c.remote && c.count == 1 && c.smaliFolder
@@ -280,13 +283,14 @@ data class ActionLayout(
     val browse: Zoned<BrowseAction> = DEFAULT_BROWSE,
     val selection: Zoned<SelectionAction> = DEFAULT_SELECTION,
     val sheet: Zoned<SheetAction> = DEFAULT_SHEET,
+    val contextRow: Boolean = false,
 ) {
 
-    fun encode(): String = "b=${browse.encode()}|s=${selection.encode()}|q=${sheet.encode()}"
+    fun encode(): String = "b=${browse.encode()}|s=${selection.encode()}|q=${sheet.encode()}" + if (contextRow) "|c=1" else ""
 
     companion object {
         const val BROWSE_SLOTS = 6
-        const val SELECTION_SLOTS = 5
+        const val SELECTION_SLOTS = 6
         const val QUICK_SLOTS = 4
 
         val BROWSE_CAPS = listOf(BROWSE_SLOTS, Int.MAX_VALUE, Int.MAX_VALUE)
@@ -308,7 +312,7 @@ data class ActionLayout(
             listOf(
                 listOf(SelectionAction.COPY, SelectionAction.MOVE, SelectionAction.DELETE, SelectionAction.RESTORE),
                 listOf(
-                    SelectionAction.RENAME, SelectionAction.BATCH_RENAME, SelectionAction.COPY_CLIPBOARD, SelectionAction.CUT_CLIPBOARD,
+                    SelectionAction.RENAME, SelectionAction.BATCH_RENAME,
                     SelectionAction.COMPRESS, SelectionAction.MERGE, SelectionAction.COMPARE, SelectionAction.SMALI_TO_DEX,
                     SelectionAction.JAR_TO_DEX, SelectionAction.BOOKMARK, SelectionAction.LINKS, SelectionAction.VAULT, SelectionAction.SHARE,
                     SelectionAction.OPEN_WITH, SelectionAction.EXTRACT, SelectionAction.CHECKSUM, SelectionAction.SPLIT, SelectionAction.ENCRYPT,
@@ -341,6 +345,7 @@ data class ActionLayout(
                 browse = Zoned.decode(parts["b"], BrowseAction.entries, DEFAULT_BROWSE, BROWSE_CAPS),
                 selection = Zoned.decode(parts["s"], SelectionAction.entries, DEFAULT_SELECTION, SELECTION_CAPS),
                 sheet = Zoned.decode(parts["q"], SheetAction.entries, DEFAULT_SHEET, SHEET_CAPS),
+                contextRow = parts["c"] == "1",
             )
         }
     }

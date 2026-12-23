@@ -1081,19 +1081,6 @@ class ExplorerViewModel(
         }
     }
 
-    fun swapPanes() = _state.update {
-        val swapped = buildMap<Pane, PaneTabs> {
-            it.tabs[Pane.RIGHT]?.let { t -> put(Pane.LEFT, t) }
-            it.tabs[Pane.LEFT]?.let { t -> put(Pane.RIGHT, t) }
-        }
-        it.copy(
-            left = it.right.copy(direction = NavDirection.NONE),
-            right = it.left.copy(direction = NavDirection.NONE),
-            active = it.inactive,
-            tabs = swapped,
-        )
-    }
-
     private var tabSeq = 1
 
     private fun snapshotTabs(pane: Pane): PaneTabs {

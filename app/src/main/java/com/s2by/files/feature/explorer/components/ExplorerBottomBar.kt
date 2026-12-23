@@ -12,6 +12,14 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.material3.AssistChip
+import androidx.compose.ui.unit.Dp
+import com.s2by.files.core.model.contextual
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -77,7 +85,6 @@ class BottomBarActions(
     val onForward: () -> Unit,
     val onUp: () -> Unit,
     val onHome: () -> Unit,
-    val onSwap: () -> Unit,
     val onNewFolder: () -> Unit,
     val onNewFile: () -> Unit,
     val onRefresh: () -> Unit,
@@ -142,6 +149,7 @@ fun ExplorerBottomBar(
     extractable: Boolean = false,
     plainFile: Boolean = false,
     encrypted: Boolean = false,
+    contextRow: Boolean = false,
     browse: Zoned<BrowseAction> = com.s2by.files.core.model.ActionLayout.DEFAULT_BROWSE,
     selection: Zoned<SelectionAction> = com.s2by.files.core.model.ActionLayout.DEFAULT_SELECTION,
     showHidden: Boolean = false,
@@ -150,7 +158,15 @@ fun ExplorerBottomBar(
     val motion = MaterialTheme.motionScheme
     val threshold = with(LocalDensity.current) { 48.dp.toPx() }
     val current by rememberUpdatedState(actions)
+    val selContext = SelectionContext(selectionCount, selectedFiles, dual, remote, smaliFolder, jarFile, vault, extractable, plainFile, encrypted)
+    val hasContextRow = selectionCount > 0 && contextRow && contextActions(selection, selContext).isNotEmpty()
+    val barHeight by animateDpAsState(
+        BottomAppBarDefaults.FlexibleBottomAppBarHeight + if (hasContextRow) 48.dp else 0.dp,
+        motion.defaultSpatialSpec(),
+        label = "barHeight",
+    )
     FlexibleBottomAppBar(
+        expandedHeight = barHeight,
         containerColor = BottomAppBarDefaults.containerColor.copy(alpha = LocalAppearance.current.barAlpha()),
         contentColor = MaterialTheme.colorScheme.onSurface,
         horizontalArrangement = Arrangement.Center,
@@ -176,8 +192,7 @@ fun ExplorerBottomBar(
             modifier = Modifier.fillMaxWidth(),
         ) { selecting ->
             if (selecting) {
-                val context = SelectionContext(selectionCount, selectedFiles, dual, remote, smaliFolder, jarFile, vault, extractable, plainFile, encrypted)
-                SelectionActions(selectionCount, context, activeIsLeft, selection, actions)
+                SelectionActions(selectionCount, selContext, activeIsLeft, selection, contextRow, actions)
             } else {
                 val context = BrowseContext(clipboard = clipboardCount > 0, termux = !remote, project = projectLabel != null)
                 BrowseActions(canBack, canForward, clipboardCount, clipboardIsMove, context, projectLabel, browse, showHidden, sort, actions)
@@ -188,8 +203,9 @@ fun ExplorerBottomBar(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BarButton(icon: ImageVector, description: String, enabled: Boolean = true, prewarm: Boolean = false, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, shapes = IconButtonDefaults.shapes(), modifier = if (prewarm) Modifier.prewarmMenuBlur() else Modifier) {
+private fun BarButton(icon: ImageVector, description: String, enabled: Boolean = true, prewarm: Boolean = false, size: Dp = Dp.Unspecified, onClick: () -> Unit) {
+    val sized = if (size != Dp.Unspecified) Modifier.size(size) else Modifier
+    IconButton(onClick = onClick, enabled = enabled, shapes = IconButtonDefaults.shapes(), modifier = if (prewarm) sized.prewarmMenuBlur() else sized) {
         Icon(icon, contentDescription = description)
     }
 }
@@ -208,7 +224,6 @@ private fun BrowseAction.run(a: BottomBarActions) = when (this) {
     BrowseAction.FORWARD -> a.onForward()
     BrowseAction.NEW -> a.onNewFolder()
     BrowseAction.PASTE -> a.onPaste()
-    BrowseAction.SWAP -> a.onSwap()
     BrowseAction.UP -> a.onUp()
     BrowseAction.HOME -> a.onHome()
     BrowseAction.REFRESH -> a.onRefresh()
@@ -335,8 +350,6 @@ private fun SelectionAction.run(a: BottomBarActions, dual: Boolean) = when (this
     SelectionAction.DELETE -> a.onDelete()
     SelectionAction.RENAME -> a.onRename()
     SelectionAction.BATCH_RENAME -> a.onBatchRename()
-    SelectionAction.COPY_CLIPBOARD -> a.onCopyToClipboard()
-    SelectionAction.CUT_CLIPBOARD -> a.onCutToClipboard()
     SelectionAction.COMPRESS -> a.onCompress()
     SelectionAction.MERGE -> a.onMerge()
     SelectionAction.COMPARE -> a.onCompare()
@@ -357,6 +370,10 @@ private fun SelectionAction.run(a: BottomBarActions, dual: Boolean) = when (this
     SelectionAction.ENCRYPT -> a.onEncrypt()
 }
 
+/** What the optional second row shows: actions that only apply to this particular selection, in the user's order. */
+private fun contextActions(selection: Zoned<SelectionAction>, context: SelectionContext): List<SelectionAction> =
+    (selection.zones[0] + selection.zones[1]).filter { it.contextual && it.available(context) }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SelectionActions(
@@ -364,28 +381,51 @@ private fun SelectionActions(
     context: SelectionContext,
     activeIsLeft: Boolean,
     selection: Zoned<SelectionAction>,
+    contextRow: Boolean,
     a: BottomBarActions,
 ) {
     var more by remember { mutableStateOf(false) }
     val dual = context.dual
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        BarButton(Icons.Rounded.Close, stringResource(R.string.common_clear_selection), onClick = a.onClearSelection)
-        Text(Formatters.number(count.toLong()), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 2.dp))
-        for (action in selection.zones[0]) {
-            if (!action.available(context)) continue
-            if (dual && (action == SelectionAction.COPY || action == SelectionAction.MOVE)) {
-                DirectionalAction(action.icon, toRight = activeIsLeft, description = action.text(true, activeIsLeft)) { action.run(a, true) }
-            } else {
-                BarButton(action.icon, action.text(dual, activeIsLeft)) { action.run(a, dual) }
+    val chips = if (contextRow) contextActions(selection, context) else emptyList()
+    val bar = selection.zones[0].filter { it.available(context) && !(contextRow && it.contextual) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.Center) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Six buttons plus the close, count and more controls don't fit at 48dp on a narrow screen, so shrink to fit.
+            val size = ((maxWidth - 28.dp) / (bar.size + 2)).coerceIn(36.dp, 48.dp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                BarButton(Icons.Rounded.Close, stringResource(R.string.common_clear_selection), size = size, onClick = a.onClearSelection)
+                Text(Formatters.number(count.toLong()), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 2.dp))
+                for (action in bar) {
+                    if (dual && (action == SelectionAction.COPY || action == SelectionAction.MOVE)) {
+                        DirectionalAction(action.icon, toRight = activeIsLeft, description = action.text(true, activeIsLeft)) { action.run(a, true) }
+                    } else {
+                        BarButton(action.icon, action.text(dual, activeIsLeft), size = size) { action.run(a, dual) }
+                    }
+                }
+                Box {
+                    BarButton(Icons.Rounded.MoreVert, stringResource(R.string.explorer_more_actions), prewarm = true, size = size) { more = true }
+                    val entries = selection.zones[1]
+                        .filter { it.available(context) && !(contextRow && it.contextual) }
+                        .map { action -> MenuEntry(action.text(dual, activeIsLeft), action.icon) { more = false; action.run(a, dual) } }
+                    val tools = listOf(MenuEntry(stringResource(R.string.explorer_customize_bar), Icons.Rounded.DashboardCustomize) { more = false; a.onCustomize(ToolbarTab.SELECTION) })
+                    ExpressiveMenu(expanded = more, onDismiss = { more = false }, groups = listOf(entries, tools))
+                }
             }
         }
-        Box {
-            BarButton(Icons.Rounded.MoreVert, stringResource(R.string.explorer_more_actions), prewarm = true) { more = true }
-            val entries = selection.zones[1].filter { it.available(context) }.map { action ->
-                MenuEntry(action.text(dual, activeIsLeft), action.icon) { more = false; action.run(a, dual) }
+        if (chips.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for (action in chips) {
+                    AssistChip(
+                        onClick = { action.run(a, dual) },
+                        label = { Text(action.text(dual, activeIsLeft), maxLines = 1) },
+                        leadingIcon = { Icon(action.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    )
+                }
             }
-            val tools = listOf(MenuEntry(stringResource(R.string.explorer_customize_bar), Icons.Rounded.DashboardCustomize) { more = false; a.onCustomize(ToolbarTab.SELECTION) })
-            ExpressiveMenu(expanded = more, onDismiss = { more = false }, groups = listOf(entries, tools))
         }
     }
 }
