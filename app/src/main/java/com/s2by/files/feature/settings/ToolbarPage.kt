@@ -151,12 +151,14 @@ fun ToolbarPage(settings: StrataSettings, act: SettingsActions, onBack: () -> Un
                         var preview by remember { mutableStateOf(layout.selection) }
                         BarPreview(preview.zones[0].filter { !(layout.contextRow && it.contextual) }.map { PreviewButton(it.icon, stringResource(it.label), it.hint != null) }, selecting = true)
                         SettingNote(pluralStringResource(R.plurals.settings_toolbar_selection_note, ActionLayout.SELECTION_SLOTS, ActionLayout.SELECTION_SLOTS))
+                        val contextTitle = stringResource(R.string.settings_toolbar_context_row)
+                        val contextSummary = stringResource(R.string.settings_toolbar_context_row_summary)
                         SettingsGroup {
                             switch(
-                                title = stringResource(R.string.settings_toolbar_context_row),
+                                title = contextTitle,
                                 checked = layout.contextRow,
                                 onChange = { commit(layout.copy(contextRow = it)) },
-                                summary = stringResource(R.string.settings_toolbar_context_row_summary),
+                                summary = contextSummary,
                             )
                         }
                         ZoneEditor(
