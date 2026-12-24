@@ -1,6 +1,7 @@
 package com.s2by.files.core.search
 
 import com.s2by.files.core.model.FileItem
+import com.s2by.files.core.util.FileKinds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -92,6 +93,7 @@ object SearchEngine {
     }
 
     fun passesFilters(item: FileItem, query: SearchQuery): Boolean {
+        if (query.kinds.isNotEmpty() && (item.isDirectory || FileKinds.of(item) !in query.kinds)) return false
         if (!item.isDirectory) {
             query.size.min?.let { if (item.size < it) return false }
             query.size.max?.let { if (item.size > it) return false }

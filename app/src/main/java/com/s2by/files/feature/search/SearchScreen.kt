@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -37,10 +38,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -116,6 +121,10 @@ fun SearchScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QueryForm(ui: SearchUiState, vm: SearchViewModel) {
+    var showFilters by remember { mutableStateOf(false) }
+    val activeFilters = (if (ui.categories.isNotEmpty()) 1 else 0) +
+        (if (ui.minSizeMb.isNotBlank() || ui.maxSizeMb.isNotBlank()) 1 else 0) +
+        (if (ui.datePreset != DatePreset.ANY) 1 else 0)
     Card(Modifier.fillMaxWidth().padding(12.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
@@ -162,6 +171,72 @@ private fun QueryForm(ui: SearchUiState, vm: SearchViewModel) {
                         onClick = { vm.setTypeFilter(t) },
                         label = { Text(stringResource(t.label)) },
                     )
+                }
+                FilterChip(
+                    selected = showFilters || activeFilters > 0,
+                    onClick = { showFilters = !showFilters },
+                    label = {
+                        Text(
+                            if (activeFilters > 0) stringResource(R.string.search_filters_count, activeFilters)
+                            else stringResource(R.string.search_filters),
+                        )
+                    },
+                )
+            }
+            if (showFilters) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SearchCategory.entries.forEach { c ->
+                        FilterChip(
+                            selected = c in ui.categories,
+                            onClick = { vm.toggleCategory(c) },
+                            label = { Text(stringResource(c.label)) },
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = ui.minSizeMb,
+                        onValueChange = vm::setMinSize,
+                        label = { Text(stringResource(R.string.search_size_min)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = ui.maxSizeMb,
+                        onValueChange = vm::setMaxSize,
+                        label = { Text(stringResource(R.string.search_size_max)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf("1" to "1 MB", "10" to "10 MB", "100" to "100 MB", "500" to "500 MB", "1024" to "1 GB").forEach { (mb, label) ->
+                        FilterChip(
+                            selected = ui.minSizeMb == mb,
+                            onClick = { vm.setMinSize(if (ui.minSizeMb == mb) "" else mb) },
+                            label = { Text(stringResource(R.string.search_size_over, label)) },
+                        )
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    DatePreset.entries.forEach { d ->
+                        FilterChip(
+                            selected = ui.datePreset == d,
+                            onClick = { vm.setDatePreset(d) },
+                            label = { Text(stringResource(d.label)) },
+                        )
+                    }
                 }
             }
         }
@@ -241,6 +316,26 @@ private val NameMatchMode.label: Int
         NameMatchMode.GLOB -> R.string.search_mode_glob
         NameMatchMode.REGEX -> R.string.search_mode_regex
         NameMatchMode.PLAIN -> R.string.search_mode_plain
+    }
+
+private val SearchCategory.label: Int
+    get() = when (this) {
+        SearchCategory.IMAGES -> R.string.search_cat_images
+        SearchCategory.VIDEOS -> R.string.search_cat_videos
+        SearchCategory.AUDIO -> R.string.search_cat_audio
+        SearchCategory.DOCUMENTS -> R.string.search_cat_documents
+        SearchCategory.ARCHIVES -> R.string.search_cat_archives
+        SearchCategory.APKS -> R.string.search_cat_apks
+    }
+
+private val DatePreset.label: Int
+    get() = when (this) {
+        DatePreset.ANY -> R.string.search_date_any
+        DatePreset.TODAY -> R.string.search_date_today
+        DatePreset.WEEK -> R.string.search_date_week
+        DatePreset.MONTH -> R.string.search_date_month
+        DatePreset.YEAR -> R.string.search_date_year
+        DatePreset.OLDER -> R.string.search_date_older
     }
 
 private val TypeFilter.label: Int

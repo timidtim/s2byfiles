@@ -1,6 +1,7 @@
 package com.s2by.files.core.search
 
 import com.s2by.files.core.model.FileItem
+import com.s2by.files.core.util.FileKind
 
 enum class NameMatchMode { GLOB, REGEX, PLAIN }
 
@@ -19,6 +20,7 @@ data class SearchQuery(
     val onlyDirs: Boolean = false,
     val size: SizeFilter = SizeFilter(),
     val date: DateFilter = DateFilter(),
+    val kinds: Set<FileKind> = emptySet(),
     val content: String = "",
     val contentRegex: Boolean = false,
     val excludePaths: List<String> = emptyList(),
