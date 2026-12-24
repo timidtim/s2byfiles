@@ -64,6 +64,12 @@
         <item quantity="one">%d item(s) cut — open a folder and tap Paste</item>
         <item quantity="other">%d item(s) cut — open a folder and tap Paste</item>
     </plurals>
+    <string name="explorer_binned_one">Moved %1$s to the recycle bin</string>
+    <plurals name="explorer_binned_many">
+        <item quantity="one">Moved %1$d item to the recycle bin</item>
+        <item quantity="other">Moved %1$d items to the recycle bin</item>
+    </plurals>
+    <string name="explorer_renamed_to">Renamed to %1$s</string>
     <string name="explorer_moved_one">Moved %1$s to %2$s</string>
     <plurals name="explorer_moved_many">
         <item quantity="one">Moved %1$d item to %2$s</item>

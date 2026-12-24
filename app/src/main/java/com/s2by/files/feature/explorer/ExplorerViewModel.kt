@@ -469,7 +469,10 @@ class ExplorerViewModel(
             Result.failure(e)
         }
         result
-            .onSuccess { renamed -> refreshAllRevealing(dir, listOf(renamed.path)) }
+            .onSuccess { renamed ->
+                refreshAllRevealing(dir, listOf(renamed.path))
+                if (renamed.name != item.name) offerUndo(tr(R.string.explorer_renamed_to, renamed.name), listOf(renamed.path), dir, UndoKind.RENAME, item.name)
+            }
             .onFailure { postMessage(it.message) }
     }
 
@@ -493,9 +496,13 @@ class ExplorerViewModel(
         val useBin = toRecycleBin && canRecycle(pane)
         runTask(tr(if (useBin) R.string.explorer_task_to_bin else R.string.explorer_task_deleting), {
             if (useBin) recycleBin.moveToTrash(items) else FileOperations.delete(items, access(ps.path, write = true, viaRoot = ps.viaRoot))
-        }, sound = UiSound.TRASH) {
+        }, sound = UiSound.TRASH) { done ->
             clearSelection(pane)
             refreshAll()
+            if (useBin && done.okCount > 0) {
+                val message = if (items.size == 1) tr(R.string.explorer_binned_one, items.first().name) else trPlural(R.plurals.explorer_binned_many, items.size, items.size)
+                offerUndo(message, items.map { it.path }, ps.path, UndoKind.TRASH)
+            }
         }
     }
 
@@ -551,6 +558,7 @@ class ExplorerViewModel(
         }, sound = UiSound.LAND) { done ->
             _state.update { it.copy(clipboard = null) }
             refreshAllRevealing(dst.path, done.created)
+            if (clip.move) offerMoveUndo(done.created, clip.sourceDir, dst.path)
         }
     }
 
@@ -618,21 +626,49 @@ class ExplorerViewModel(
         }, sound = UiSound.LAND) { done ->
             clearSelection(fromPane)
             refreshAllRevealing(destination, done.created)
-            if (done.created.isNotEmpty()) {
-                val name = File(destination).name.ifEmpty { destination }
-                val count = done.created.size
-                val message = if (count == 1) {
-                    tr(R.string.explorer_moved_one, File(done.created.first()).name, name)
-                } else {
-                    trPlural(R.plurals.explorer_moved_many, count, count, name)
-                }
-                _state.update { it.copy(undo = MoveUndo(message, done.created, sourceDir, (it.undo?.seq ?: 0) + 1)) }
-            }
+            offerMoveUndo(done.created, sourceDir, destination)
         }
+    }
+
+    private fun offerUndo(message: String, moved: List<String>, backTo: String, kind: UndoKind = UndoKind.MOVE, oldName: String = "") {
+        _state.update { it.copy(undo = MoveUndo(message, moved, backTo, (it.undo?.seq ?: 0) + 1, kind, oldName)) }
+    }
+
+    private fun offerMoveUndo(created: List<String>, backTo: String, destination: String) {
+        if (created.isEmpty()) return
+        val name = File(destination).name.ifEmpty { destination }
+        val message = if (created.size == 1) {
+            tr(R.string.explorer_moved_one, File(created.first()).name, name)
+        } else {
+            trPlural(R.plurals.explorer_moved_many, created.size, created.size, name)
+        }
+        offerUndo(message, created, backTo)
     }
 
     fun undoMove(undo: MoveUndo) {
         _state.update { it.copy(undo = null) }
+        when (undo.kind) {
+            UndoKind.MOVE -> undoMoved(undo)
+            UndoKind.TRASH -> runTask(tr(R.string.trash_task_restoring), {
+                val wanted = undo.moved.toSet()
+                recycleBin.restore(recycleBin.list().filter { it.info.originalPath in wanted })
+            }, sound = UiSound.LAND) { refreshAll() }
+            UndoKind.RENAME -> viewModelScope.launch {
+                val path = undo.moved.first()
+                val result = try {
+                    val a = access(undo.backTo, write = true, viaRoot = viaRootFor(undo.backTo))
+                    FileOperations.rename(FileOperations.itemOf(a.file(path), a), undo.oldName, a)
+                } catch (e: IOException) {
+                    Result.failure(e)
+                }
+                result
+                    .onSuccess { restored -> refreshAllRevealing(undo.backTo, listOf(restored.path)) }
+                    .onFailure { postMessage(it.message) }
+            }
+        }
+    }
+
+    private fun undoMoved(undo: MoveUndo) {
         runTask(tr(R.string.explorer_task_moving), {
             val viaRoot = viaRootFor(undo.backTo)
             val firstDir = File(undo.moved.first()).parent ?: undo.backTo
@@ -673,6 +709,7 @@ class ExplorerViewModel(
         }, sound = UiSound.LAND) { done ->
             clearSelection(fromPane)
             refreshAllRevealing(dst.path, done.created)
+            if (move) offerMoveUndo(done.created, src.path, dst.path)
         }
     }
 

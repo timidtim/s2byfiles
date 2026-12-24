@@ -87,7 +87,17 @@ data class TransferPrompt(
 
 data class DropRequest(val pane: Pane, val items: List<FileItem>, val destination: String)
 
-data class MoveUndo(val message: String, val moved: List<String>, val backTo: String, val seq: Int)
+enum class UndoKind { MOVE, TRASH, RENAME }
+
+/** One step the Undo snackbar can reverse: a move back, a restore from the bin, or a rename back (oldName). */
+data class MoveUndo(
+    val message: String,
+    val moved: List<String>,
+    val backTo: String,
+    val seq: Int,
+    val kind: UndoKind = UndoKind.MOVE,
+    val oldName: String = "",
+)
 
 data class IncomingCopy(val uri: String, val name: String, val seq: Int)
 
