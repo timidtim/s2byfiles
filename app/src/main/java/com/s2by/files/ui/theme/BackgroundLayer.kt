@@ -45,7 +45,7 @@ val LocalBaseBackground = staticCompositionLocalOf { Color.Black }
 
 private object BackgroundCache {
     private val entries = object : LinkedHashMap<Pair<String, Int>, ImageBitmap>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, Int>, ImageBitmap>?): Boolean = size > 6
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, Int>, ImageBitmap>?): Boolean = size > 8
     }
 
     @Synchronized
@@ -147,7 +147,7 @@ internal fun DrawScope.paintBackground(
     image: ImageBitmap?,
     blurKey: Int,
     fx: WallpaperFxState? = null,
-    blurImage: ImageBitmap? = null,
+    blurLevels: List<ImageBitmap?> = emptyList(),
 ) {
     when (mode) {
         BackgroundMode.COLOR -> drawRect(c1, size = area)
@@ -155,11 +155,23 @@ internal fun DrawScope.paintBackground(
         BackgroundMode.IMAGE -> {
             if (image != null) {
                 val zoom = fx?.zoom ?: 1f
-                val extraBlur = if (blurImage != null) fx?.blur ?: 0f else 0f
+                val quality = if (blurKey > 0) FilterQuality.High else FilterQuality.Low
+                // The extra blur runs through a few pre-blurred copies, fading only between neighbours, so there is never a
+                // sharp picture showing through a blurred one (which looks like a milky haze, not a blur).
+                val n = blurLevels.size
+                val p = if (n > 0) ((fx?.blur ?: 0f) * n).coerceIn(0f, n.toFloat()) else 0f
+                val lowIndex = minOf(p.toInt(), n - 1)
+                val mix = p - lowIndex
                 clipRect(0f, 0f, area.width, area.height) {
                     scale(zoom, zoom, pivot = Offset(area.width / 2f, area.height / 2f)) {
-                        drawCover(image, area, if (blurKey > 0) FilterQuality.High else FilterQuality.Low, 1f)
-                        if (blurImage != null && extraBlur > 0f) drawCover(blurImage, area, FilterQuality.High, extraBlur.coerceIn(0f, 1f))
+                        if (n == 0 || p <= 0f) {
+                            drawCover(image, area, quality, 1f)
+                        } else {
+                            val low = if (lowIndex == 0) image else blurLevels[lowIndex - 1] ?: image
+                            drawCover(low, area, if (lowIndex == 0) quality else FilterQuality.High, 1f)
+                            val high = blurLevels[lowIndex]
+                            if (high != null && mix > 0f) drawCover(high, area, FilterQuality.High, mix)
+                        }
                     }
                 }
                 drawRect(base.copy(alpha = dim), size = area)
@@ -199,13 +211,18 @@ val WallpaperFx = WallpaperFxState()
 /** Null inside a folder that has a background of its own, so that background is drawn as it is. */
 val LocalWallpaperFx = staticCompositionLocalOf<WallpaperFxState?> { WallpaperFx }
 
-private const val FX_BLUR_KEY = 70
+/** Steps of extra blur, mildest first. */
+private val FX_BLUR_KEYS = intArrayOf(20, 45, 70)
 
-/** The strongly blurred copy of the wallpaper that is faded in over the sharp one. Loaded only while a blur is wanted. */
+/** The blurred copies of the wallpaper that the extra blur moves through. Loaded only while a blur is wanted. */
 @Composable
-internal fun rememberBlurVariant(path: String, isImage: Boolean, blurKey: Int, fx: WallpaperFxState?): ImageBitmap? {
+internal fun rememberBlurLevels(path: String, isImage: Boolean, blurKey: Int, fx: WallpaperFxState?): List<ImageBitmap?> {
     val wanted by remember(fx) { derivedStateOf { fx != null && fx.blur > 0f } }
-    return rememberBackgroundImage(if (isImage && wanted) path else "", max(blurKey, FX_BLUR_KEY))
+    val use = if (isImage && wanted) path else ""
+    val a = rememberBackgroundImage(use, max(blurKey, FX_BLUR_KEYS[0]))
+    val b = rememberBackgroundImage(use, max(blurKey, FX_BLUR_KEYS[1]))
+    val c = rememberBackgroundImage(use, max(blurKey, FX_BLUR_KEYS[2]))
+    return if (use.isEmpty()) emptyList() else listOf(a, b, c)
 }
 
 private fun depthOf(path: String, root: String): Int {
@@ -251,7 +268,7 @@ fun Modifier.appBackground(): Modifier {
     val blurKey = if (isImage) (a.bgBlur.coerceIn(0f, 1f) * 100f).roundToInt() else 0
     val image = rememberBackgroundImage(if (isImage) a.bgImage else "", blurKey)
     val fx = LocalWallpaperFx.current
-    val blurImage = rememberBlurVariant(a.bgImage, isImage, blurKey, fx)
+    val blurLevels = rememberBlurLevels(a.bgImage, isImage, blurKey, fx)
     if (!active) return this
     val c1 = Color(a.bgColor)
     val c2 = Color(a.bgColor2)
@@ -264,7 +281,7 @@ fun Modifier.appBackground(): Modifier {
         }
         .drawBehind {
             drawRect(base)
-            paintBackground(size, mode, c1, c2, dim, base, image, blurKey, fx, blurImage)
+            paintBackground(size, mode, c1, c2, dim, base, image, blurKey, fx, blurLevels)
         }
 }
 

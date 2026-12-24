@@ -426,6 +426,7 @@ fun AppShell(
                     onOpenWith = { openDialog = OpenDialog.OpenWith(it) },
                     onCompare = { a, b -> stack.push(Route.Compare(a.path, b.path)) },
                     onOpenSearch = { stack.push(Route.Search(it)) },
+                    onOpenDuplicates = { stack.push(Route.Duplicates(it)) },
                     onOpenDrawer = openDrawer,
                     onHome = { showHome = true },
                     onCustomize = { tab -> stack.push(Route.Customize(tab)) },

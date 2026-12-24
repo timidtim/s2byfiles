@@ -155,6 +155,7 @@ fun ExplorerScreen(
     onOpenWith: (FileItem) -> Unit,
     onCompare: (FileItem, FileItem) -> Unit,
     onOpenSearch: (String) -> Unit,
+    onOpenDuplicates: (String) -> Unit = {},
     onOpenDrawer: () -> Unit,
     onHome: () -> Unit,
     onCustomize: (ToolbarTab) -> Unit = {},
@@ -298,6 +299,12 @@ fun ExplorerScreen(
                             GlassDropdownMenu(expanded = overflow, onDismissRequest = { overflow = false }) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.explorer_refresh_both)) }, onClick = { overflow = false; vm.refreshAll() })
                                 DropdownMenuItem(text = { Text("Folder settings...") }, onClick = { overflow = false; showFolderSettings = true })
+                                if (!RemoteUri.isRemote(ui.activePane.path)) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.dup_find)) },
+                                        onClick = { overflow = false; onOpenDuplicates(ui.activePane.path) },
+                                    )
+                                }
                                 DropdownMenuItem(text = { Text(stringResource(R.string.explorer_jump_to_path_more)) }, onClick = { overflow = false; dialog = Dialog.JumpTo(ui.active) })
                                 DropdownMenuItem(
                                     text = { Text(stringResource(if (ui.settings.showHidden) R.string.common_hide_hidden else R.string.common_show_hidden)) },
