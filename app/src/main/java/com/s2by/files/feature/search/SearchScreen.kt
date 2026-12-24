@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Stop
@@ -68,6 +69,7 @@ fun SearchScreen(
     root: String,
     onBack: () -> Unit,
     onOpenItem: (FileItem) -> Unit,
+    onOpenDuplicates: (String) -> Unit = {},
     vm: SearchViewModel = viewModel(),
 ) {
     LaunchedEffect(root) { vm.initRoot(root) }
@@ -93,6 +95,11 @@ fun SearchScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { onOpenDuplicates(ui.root.ifEmpty { root }) }) {
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.dup_title))
                     }
                 },
             )

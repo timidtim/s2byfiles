@@ -117,6 +117,7 @@ import com.s2by.files.feature.media.VideoPlayerScreen
 import com.s2by.files.feature.ninepatch.NinePatchScreen
 import com.s2by.files.feature.open.OpenWithDialog
 import com.s2by.files.feature.remote.RemoteScreen
+import com.s2by.files.feature.duplicates.DuplicatesScreen
 import com.s2by.files.feature.search.SearchScreen
 import com.s2by.files.feature.settings.SettingsPage
 import com.s2by.files.feature.settings.SettingsScreen
@@ -144,6 +145,7 @@ sealed interface Route {
     data class NinePatch(val path: String) : Route
     data class Hex(val path: String) : Route
     data class Search(val root: String) : Route
+    data class Duplicates(val root: String) : Route
     data class ApkInfo(val path: String) : Route
     data class Archive(val path: String) : Route
     data class Image(val path: String) : Route
@@ -324,7 +326,7 @@ fun AppShell(
 
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
     BackHandler(
-        enabled = route == Route.Settings || route == Route.HomeLook || route is Route.Customize || route == Route.RecycleBin || route is Route.Search || route is Route.ApkInfo ||
+        enabled = route == Route.Settings || route == Route.HomeLook || route is Route.Customize || route == Route.RecycleBin || route is Route.Search || route is Route.Duplicates || route is Route.ApkInfo ||
             route == Route.ColorPicker,
     ) {
         stack.pop()
@@ -696,6 +698,12 @@ private fun Screen(
             onOpenItem = { item ->
                 if (item.isDirectory) actions.locate(item.path, null) else actions.openFile(item)
             },
+            onOpenDuplicates = { actions.push(Route.Duplicates(it)) },
+        )
+        is Route.Duplicates -> DuplicatesScreen(
+            root = r.root,
+            onBack = actions.pop,
+            onOpenItem = { item -> actions.openFile(item) },
         )
     }
 }
