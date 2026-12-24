@@ -4,8 +4,20 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -33,7 +45,7 @@ val LocalBaseBackground = staticCompositionLocalOf { Color.Black }
 
 private object BackgroundCache {
     private val entries = object : LinkedHashMap<Pair<String, Int>, ImageBitmap>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, Int>, ImageBitmap>?): Boolean = size > 3
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, Int>, ImageBitmap>?): Boolean = size > 6
     }
 
     @Synchronized
@@ -134,33 +146,94 @@ internal fun DrawScope.paintBackground(
     base: Color,
     image: ImageBitmap?,
     blurKey: Int,
+    fx: WallpaperFxState? = null,
+    blurImage: ImageBitmap? = null,
 ) {
     when (mode) {
         BackgroundMode.COLOR -> drawRect(c1, size = area)
         BackgroundMode.GRADIENT -> drawRect(Brush.verticalGradient(listOf(c1, c2), startY = 0f, endY = area.height), size = area)
         BackgroundMode.IMAGE -> {
             if (image != null) {
-                val iw = image.width
-                val ih = image.height
-                val scale = max(area.width / iw, area.height / ih)
-                val dw = (iw * scale).roundToInt()
-                val dh = (ih * scale).roundToInt()
-                val dx = ((area.width - dw) / 2f).roundToInt()
-                val dy = ((area.height - dh) / 2f).roundToInt()
+                val zoom = fx?.zoom ?: 1f
+                val extraBlur = if (blurImage != null) fx?.blur ?: 0f else 0f
                 clipRect(0f, 0f, area.width, area.height) {
-                    drawImage(
-                        image,
-                        srcOffset = IntOffset.Zero,
-                        srcSize = IntSize(iw, ih),
-                        dstOffset = IntOffset(dx, dy),
-                        dstSize = IntSize(dw, dh),
-                        filterQuality = if (blurKey > 0) FilterQuality.High else FilterQuality.Low,
-                    )
+                    scale(zoom, zoom, pivot = Offset(area.width / 2f, area.height / 2f)) {
+                        drawCover(image, area, if (blurKey > 0) FilterQuality.High else FilterQuality.Low, 1f)
+                        if (blurImage != null && extraBlur > 0f) drawCover(blurImage, area, FilterQuality.High, extraBlur.coerceIn(0f, 1f))
+                    }
                 }
                 drawRect(base.copy(alpha = dim), size = area)
             }
         }
         BackgroundMode.NONE -> Unit
+    }
+}
+
+private fun DrawScope.drawCover(image: ImageBitmap, area: Size, quality: FilterQuality, alpha: Float) {
+    val iw = image.width
+    val ih = image.height
+    val scale = max(area.width / iw, area.height / ih)
+    val dw = (iw * scale).roundToInt()
+    val dh = (ih * scale).roundToInt()
+    val dx = ((area.width - dw) / 2f).roundToInt()
+    val dy = ((area.height - dh) / 2f).roundToInt()
+    drawImage(
+        image,
+        srcOffset = IntOffset.Zero,
+        srcSize = IntSize(iw, ih),
+        dstOffset = IntOffset(dx, dy),
+        dstSize = IntSize(dw, dh),
+        alpha = alpha,
+        filterQuality = quality,
+    )
+}
+
+/** How far the wallpaper is zoomed in and how much it is blurred on top of the user's own blur. Animated by [WallpaperZoom]. */
+class WallpaperFxState {
+    var zoom by mutableFloatStateOf(1f)
+    var blur by mutableFloatStateOf(0f)
+}
+
+val WallpaperFx = WallpaperFxState()
+
+/** Null inside a folder that has a background of its own, so that background is drawn as it is. */
+val LocalWallpaperFx = staticCompositionLocalOf<WallpaperFxState?> { WallpaperFx }
+
+private const val FX_BLUR_KEY = 70
+
+/** The strongly blurred copy of the wallpaper that is faded in over the sharp one. Loaded only while a blur is wanted. */
+@Composable
+internal fun rememberBlurVariant(path: String, isImage: Boolean, blurKey: Int, fx: WallpaperFxState?): ImageBitmap? {
+    val wanted by remember(fx) { derivedStateOf { fx != null && fx.blur > 0f } }
+    return rememberBackgroundImage(if (isImage && wanted) path else "", max(blurKey, FX_BLUR_KEY))
+}
+
+private fun depthOf(path: String, root: String): Int {
+    if (!path.startsWith("/")) return 0
+    val rel = if (path == root || path.startsWith("$root/")) path.removePrefix(root) else path
+    return rel.split('/').count { it.isNotEmpty() }
+}
+
+/**
+ * Zooms the wallpaper in and blurs it while the file browser is open, a little more with every folder level, and eases it back
+ * when going up or back to Home. A folder with a background of its own leaves the wallpaper alone.
+ */
+@Composable
+fun WallpaperZoom(active: Boolean, path: String, root: String) {
+    val config = rememberFolderConfig(path)
+    val own = config != null && config.bgMode != BackgroundMode.NONE
+    val on = active && !own
+    val depth = depthOf(path, root)
+    val zoom = if (on) (1.05f + 0.03f * depth).coerceAtMost(1.4f) else 1f
+    val blur = if (on) (0.6f + 0.05f * depth).coerceAtMost(1f) else 0f
+    LaunchedEffect(zoom, blur) {
+        val z0 = WallpaperFx.zoom
+        val b0 = WallpaperFx.blur
+        if (z0 == zoom && b0 == blur) return@LaunchedEffect
+        animate(0f, 1f, animationSpec = tween(520, easing = FastOutSlowInEasing)) { t, _ ->
+            WallpaperFx.zoom = z0 + (zoom - z0) * t
+            WallpaperFx.blur = b0 + (blur - b0) * t
+        }
     }
 }
 
@@ -177,6 +250,8 @@ fun Modifier.appBackground(): Modifier {
     val isImage = active && a.bgMode == BackgroundMode.IMAGE
     val blurKey = if (isImage) (a.bgBlur.coerceIn(0f, 1f) * 100f).roundToInt() else 0
     val image = rememberBackgroundImage(if (isImage) a.bgImage else "", blurKey)
+    val fx = LocalWallpaperFx.current
+    val blurImage = rememberBlurVariant(a.bgImage, isImage, blurKey, fx)
     if (!active) return this
     val c1 = Color(a.bgColor)
     val c2 = Color(a.bgColor2)
@@ -189,7 +264,7 @@ fun Modifier.appBackground(): Modifier {
         }
         .drawBehind {
             drawRect(base)
-            paintBackground(size, mode, c1, c2, dim, base, image, blurKey)
+            paintBackground(size, mode, c1, c2, dim, base, image, blurKey, fx, blurImage)
         }
 }
 

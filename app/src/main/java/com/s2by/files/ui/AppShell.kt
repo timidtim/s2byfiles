@@ -240,6 +240,10 @@ fun AppShell(
     val sidebarBookmarks by remember(vm) {
         vm.state.map { s -> Bookmarks.inGroup(s.bookmarks, Bookmarks.DEFAULT_GROUP) }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(emptyList())
+    val browsePath by remember(vm) {
+        vm.state.map { it.activePane.path }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle("")
+    com.s2by.files.ui.theme.WallpaperZoom(active = !showHome, path = browsePath, root = root)
     val storages by remember(vm) {
         vm.state.map { it.storages }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(emptyList())

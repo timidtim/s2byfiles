@@ -222,6 +222,8 @@ private fun Modifier.backgroundPatchGlass(shape: Shape, a: AppearancePrefs, stre
     val isImage = a.bgMode == BackgroundMode.IMAGE
     val blurKey = if (isImage) (max(a.bgBlur, strength).coerceIn(0f, 1f) * 100f).roundToInt() else 0
     val image = rememberBackgroundImage(if (isImage) a.bgImage else "", blurKey)
+    val fx = LocalWallpaperFx.current
+    val blurImage = rememberBlurVariant(a.bgImage, isImage, blurKey, fx)
     val c1 = Color(a.bgColor)
     val c2 = Color(a.bgColor2)
     val mode = a.bgMode
@@ -256,7 +258,7 @@ private fun Modifier.backgroundPatchGlass(shape: Shape, a: AppearancePrefs, stre
                 } else {
                     translate(-position.x, -position.y) {
                         drawRect(base, size = area)
-                        paintBackground(area, mode, c1, c2, dim, base, image, blurKey)
+                        paintBackground(area, mode, c1, c2, dim, base, image, blurKey, fx, blurImage)
                     }
                 }
             }

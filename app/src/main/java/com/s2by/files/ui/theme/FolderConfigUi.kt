@@ -45,7 +45,7 @@ fun FolderBackdrop(config: FolderConfig?, modifier: Modifier, content: @Composab
             bgDim = config.bgDim,
             bgBlur = config.bgBlur,
         )
-        CompositionLocalProvider(LocalAppearance provides own, LocalGlassBackdrop provides remember { GlassBackdrop() }) {
+        CompositionLocalProvider(LocalAppearance provides own, LocalGlassBackdrop provides remember { GlassBackdrop() }, LocalWallpaperFx provides null) {
             Box(modifier.appBackground(), content = content)
         }
     }
