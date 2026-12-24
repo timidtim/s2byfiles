@@ -1,0 +1,86 @@
+diff --git a/app/src/main/java/com/s2by/files/core/data/SettingsRepository.kt b/app/src/main/java/com/s2by/files/core/data/SettingsRepository.kt
+index 1a8b5bd..7302241 100644
+--- a/app/src/main/java/com/s2by/files/core/data/SettingsRepository.kt
++++ b/app/src/main/java/com/s2by/files/core/data/SettingsRepository.kt
+@@ -197,2 +197,4 @@ class SettingsRepository(private val context: Context) {
+         val BG_BLUR = floatPreferencesKey("bg_blur")
++        val BROWSE_ZOOM = booleanPreferencesKey("browse_zoom")
++        val BROWSE_ZOOM_STRENGTH = floatPreferencesKey("browse_zoom_strength")
+         val BROWSE_BLUR = booleanPreferencesKey("browse_blur")
+@@ -225,6 +227,6 @@ class SettingsRepository(private val context: Context) {
+             EDITOR_HIGHLIGHT_BRACKETS, EDITOR_PINCH_ZOOM, EDITOR_STICKY_SCROLL, EDITOR_INDENT_GUIDES, EDITOR_PIN_LINE_NUMBERS,
+-            EDITOR_CURSOR_ANIMATION, EDITOR_KEEP_SCREEN_ON, READER_KEEP_SCREEN, APP_LOCK, PERSIAN_CALENDAR, SHOW_PREVIEW, FOLDER_TINT, BROWSE_BLUR,
++            EDITOR_CURSOR_ANIMATION, EDITOR_KEEP_SCREEN_ON, READER_KEEP_SCREEN, APP_LOCK, PERSIAN_CALENDAR, SHOW_PREVIEW, FOLDER_TINT, BROWSE_ZOOM, BROWSE_BLUR,
+         )
+         val INTS = listOf(SEED, BG_COLOR, BG_COLOR2, FOLDER_COLOR, LIST_ICON_DP, LIST_ROW_PAD_DP, TRASH_CLEAN_DAYS, EDITOR_TAB_WIDTH)
+-        val FLOATS = listOf(TEXT_SCALE, BG_DIM, BG_BLUR, BROWSE_BLUR_STRENGTH, BAR_OPACITY, COMPONENT_BLUR, BLUR_BARS, BLUR_BOTTOM_BAR, BLUR_DRAWER, BLUR_DIALOGS, BLUR_SHEETS, BLUR_MENUS, EDITOR_TEXT_SIZE)
++        val FLOATS = listOf(TEXT_SCALE, BG_DIM, BG_BLUR, BROWSE_ZOOM_STRENGTH, BROWSE_BLUR_STRENGTH, BAR_OPACITY, COMPONENT_BLUR, BLUR_BARS, BLUR_BOTTOM_BAR, BLUR_DRAWER, BLUR_DIALOGS, BLUR_SHEETS, BLUR_MENUS, EDITOR_TEXT_SIZE)
+         val STRINGS = listOf(
+@@ -506,2 +508,4 @@ class SettingsRepository(private val context: Context) {
+             bgBlur = (p[Keys.BG_BLUR] ?: 0f).coerceIn(0f, 1f),
++            browseZoom = p[Keys.BROWSE_ZOOM] ?: true,
++            browseZoomStrength = (p[Keys.BROWSE_ZOOM_STRENGTH] ?: 1f).coerceIn(0.1f, 1.5f),
+             browseBlur = p[Keys.BROWSE_BLUR] ?: true,
+@@ -550,2 +554,4 @@ class SettingsRepository(private val context: Context) {
+             p[Keys.BG_BLUR] = a.bgBlur
++            p[Keys.BROWSE_ZOOM] = a.browseZoom
++            p[Keys.BROWSE_ZOOM_STRENGTH] = a.browseZoomStrength
+             p[Keys.BROWSE_BLUR] = a.browseBlur
+diff --git a/app/src/main/java/com/s2by/files/core/model/Appearance.kt b/app/src/main/java/com/s2by/files/core/model/Appearance.kt
+index 43a3669..44852e5 100644
+--- a/app/src/main/java/com/s2by/files/core/model/Appearance.kt
++++ b/app/src/main/java/com/s2by/files/core/model/Appearance.kt
+@@ -113,2 +113,4 @@ data class AppearancePrefs(
+     val bgBlur: Float = 0f,
++    val browseZoom: Boolean = true,
++    val browseZoomStrength: Float = 1f,
+     val browseBlur: Boolean = true,
+diff --git a/app/src/main/java/com/s2by/files/feature/settings/AppearancePage.kt b/app/src/main/java/com/s2by/files/feature/settings/AppearancePage.kt
+index cce73c6..2a68ad7 100644
+--- a/app/src/main/java/com/s2by/files/feature/settings/AppearancePage.kt
++++ b/app/src/main/java/com/s2by/files/feature/settings/AppearancePage.kt
+@@ -241,10 +241,26 @@ private fun AppearanceMain(settings: StrataSettings, act: SettingsActions, onBac
+                 switch(
+-                    "Blur while browsing",
+-                    a.browseBlur,
+-                    { v -> act.appearance { it.copy(browseBlur = v) } },
+-                    summary = "Blur the wallpaper when a folder is open. The zoom stays either way",
++                    "Zoom wallpaper while browsing",
++                    a.browseZoom,
++                    { v -> act.appearance { it.copy(browseZoom = v) } },
++                    summary = "The wallpaper zooms in when you open the browser and a little more with every folder",
+                 )
+-                if (a.browseBlur) {
++                if (a.browseZoom) {
+                     slider(
+-                        "Browsing blur strength",
++                        "Zoom amount",
++                        a.browseZoomStrength,
++                        0.1f..1.5f,
++                        steps = 13,
++                        valueLabel = { "${(it * 100).roundToInt()}%" },
++                        onChange = { v -> act.appearance { it.copy(browseZoomStrength = v) } },
++                    )
++                    switch(
++                        "Blur during the zoom",
++                        a.browseBlur,
++                        { v -> act.appearance { it.copy(browseBlur = v) } },
++                        summary = "Blur the wallpaper as it zooms",
++                    )
++                }
++                if (a.browseZoom && a.browseBlur) {
++                    slider(
++                        "Blur strength",
+                         a.browseBlurStrength,
+diff --git a/app/src/main/java/com/s2by/files/ui/theme/BackgroundLayer.kt b/app/src/main/java/com/s2by/files/ui/theme/BackgroundLayer.kt
+index 487a16c..3b7f110 100644
+--- a/app/src/main/java/com/s2by/files/ui/theme/BackgroundLayer.kt
++++ b/app/src/main/java/com/s2by/files/ui/theme/BackgroundLayer.kt
+@@ -244,4 +244,5 @@ fun WallpaperZoom(active: Boolean, path: String, root: String) {
+     val depth = depthOf(path, root)
+-    val zoom = if (on) (1.05f + 0.03f * depth).coerceAtMost(1.4f) else 1f
+-    val blur = if (on && appearance.browseBlur) (0.6f + 0.05f * depth).coerceAtMost(1f) * appearance.browseBlurStrength else 0f
++    val zooming = on && appearance.browseZoom
++    val zoom = if (zooming) 1f + ((0.05f + 0.03f * depth).coerceAtMost(0.4f) * appearance.browseZoomStrength).coerceAtMost(0.6f) else 1f
++    val blur = if (zooming && appearance.browseBlur) (0.6f + 0.05f * depth).coerceAtMost(1f) * appearance.browseBlurStrength else 0f
+     LaunchedEffect(zoom, blur) {

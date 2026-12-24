@@ -195,6 +195,10 @@ class SettingsRepository(private val context: Context) {
         val BG_IMAGE = stringPreferencesKey("bg_image")
         val BG_DIM = floatPreferencesKey("bg_dim")
         val BG_BLUR = floatPreferencesKey("bg_blur")
+        val BROWSE_ZOOM = booleanPreferencesKey("browse_zoom")
+        val BROWSE_ZOOM_STRENGTH = floatPreferencesKey("browse_zoom_strength")
+        val BROWSE_BLUR = booleanPreferencesKey("browse_blur")
+        val BROWSE_BLUR_STRENGTH = floatPreferencesKey("browse_blur_strength")
         val SHOW_PREVIEW = booleanPreferencesKey("show_theme_preview")
         val FOLDER_STYLE = stringPreferencesKey("folder_style")
         val FOLDER_COLOR = intPreferencesKey("folder_color")
@@ -221,10 +225,10 @@ class SettingsRepository(private val context: Context) {
             DUAL_PANE, TRASH_DEFAULT, ROOT_ACCESS, SHIZUKU_ACCESS, VERIFY_BEFORE_INSTALL, INSTALL_WITH_ROOT, EDITOR_WRAP,
             EDITOR_LINE_NUMBERS, EDITOR_WHITESPACE, EDITOR_SYMBOL_BAR, EDITOR_AUTO_INDENT, EDITOR_AUTO_PAIRS, EDITOR_HIGHLIGHT_LINE,
             EDITOR_HIGHLIGHT_BRACKETS, EDITOR_PINCH_ZOOM, EDITOR_STICKY_SCROLL, EDITOR_INDENT_GUIDES, EDITOR_PIN_LINE_NUMBERS,
-            EDITOR_CURSOR_ANIMATION, EDITOR_KEEP_SCREEN_ON, READER_KEEP_SCREEN, APP_LOCK, PERSIAN_CALENDAR, SHOW_PREVIEW, FOLDER_TINT,
+            EDITOR_CURSOR_ANIMATION, EDITOR_KEEP_SCREEN_ON, READER_KEEP_SCREEN, APP_LOCK, PERSIAN_CALENDAR, SHOW_PREVIEW, FOLDER_TINT, BROWSE_ZOOM, BROWSE_BLUR,
         )
         val INTS = listOf(SEED, BG_COLOR, BG_COLOR2, FOLDER_COLOR, LIST_ICON_DP, LIST_ROW_PAD_DP, TRASH_CLEAN_DAYS, EDITOR_TAB_WIDTH)
-        val FLOATS = listOf(TEXT_SCALE, BG_DIM, BG_BLUR, BAR_OPACITY, COMPONENT_BLUR, BLUR_BARS, BLUR_BOTTOM_BAR, BLUR_DRAWER, BLUR_DIALOGS, BLUR_SHEETS, BLUR_MENUS, EDITOR_TEXT_SIZE)
+        val FLOATS = listOf(TEXT_SCALE, BG_DIM, BG_BLUR, BROWSE_ZOOM_STRENGTH, BROWSE_BLUR_STRENGTH, BAR_OPACITY, COMPONENT_BLUR, BLUR_BARS, BLUR_BOTTOM_BAR, BLUR_DRAWER, BLUR_DIALOGS, BLUR_SHEETS, BLUR_MENUS, EDITOR_TEXT_SIZE)
         val STRINGS = listOf(
             SORT_BY, FOLDER_SORTS, THEME_MODE, BG_MODE, FOLDER_STYLE, TYPE_COLORS, COLOR_OVERRIDES, THEME_STYLE, CONTRAST, CORNERS, ICON_SHAPE, MOTION, VIEW_MODE, DATE_STYLE, SIZE_UNITS,
             START_FOLDER, START_PATH, CONFLICT, UI_DENSITY, OPEN_DEFAULTS, EDITOR_THEME, APK_EXTRACT_DIR, APK_NAME_PATTERN,
@@ -502,6 +506,10 @@ class SettingsRepository(private val context: Context) {
             bgImage = p[Keys.BG_IMAGE] ?: "",
             bgDim = (p[Keys.BG_DIM] ?: 0.4f).coerceIn(0f, 0.9f),
             bgBlur = (p[Keys.BG_BLUR] ?: 0f).coerceIn(0f, 1f),
+            browseZoom = p[Keys.BROWSE_ZOOM] ?: true,
+            browseZoomStrength = (p[Keys.BROWSE_ZOOM_STRENGTH] ?: 1f).coerceIn(0.1f, 1.5f),
+            browseBlur = p[Keys.BROWSE_BLUR] ?: true,
+            browseBlurStrength = (p[Keys.BROWSE_BLUR_STRENGTH] ?: 1f).coerceIn(0f, 1f),
             showPreview = p[Keys.SHOW_PREVIEW] ?: true,
             folderStyle = enumOf(p[Keys.FOLDER_STYLE], FolderStyle.TILE),
             folderColor = p[Keys.FOLDER_COLOR] ?: 0,
@@ -544,6 +552,10 @@ class SettingsRepository(private val context: Context) {
             p[Keys.BG_IMAGE] = a.bgImage
             p[Keys.BG_DIM] = a.bgDim
             p[Keys.BG_BLUR] = a.bgBlur
+            p[Keys.BROWSE_ZOOM] = a.browseZoom
+            p[Keys.BROWSE_ZOOM_STRENGTH] = a.browseZoomStrength
+            p[Keys.BROWSE_BLUR] = a.browseBlur
+            p[Keys.BROWSE_BLUR_STRENGTH] = a.browseBlurStrength
             p[Keys.SHOW_PREVIEW] = a.showPreview
             p[Keys.FOLDER_STYLE] = a.folderStyle.name
             p[Keys.FOLDER_COLOR] = a.folderColor

@@ -238,11 +238,13 @@ private fun depthOf(path: String, root: String): Int {
 @Composable
 fun WallpaperZoom(active: Boolean, path: String, root: String) {
     val config = rememberFolderConfig(path)
+    val appearance = LocalAppearance.current
     val own = config != null && config.bgMode != BackgroundMode.NONE
     val on = active && !own
     val depth = depthOf(path, root)
-    val zoom = if (on) (1.05f + 0.03f * depth).coerceAtMost(1.4f) else 1f
-    val blur = if (on) (0.6f + 0.05f * depth).coerceAtMost(1f) else 0f
+    val zooming = on && appearance.browseZoom
+    val zoom = if (zooming) 1f + ((0.05f + 0.03f * depth).coerceAtMost(0.4f) * appearance.browseZoomStrength).coerceAtMost(0.6f) else 1f
+    val blur = if (zooming && appearance.browseBlur) (0.6f + 0.05f * depth).coerceAtMost(1f) * appearance.browseBlurStrength else 0f
     LaunchedEffect(zoom, blur) {
         val z0 = WallpaperFx.zoom
         val b0 = WallpaperFx.blur

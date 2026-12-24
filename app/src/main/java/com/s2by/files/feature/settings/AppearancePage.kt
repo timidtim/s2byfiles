@@ -238,6 +238,38 @@ private fun AppearanceMain(settings: StrataSettings, act: SettingsActions, onBac
                     valueLabel = { "${(it * 100).roundToInt()}%" },
                     onChange = { v -> act.appearance { it.copy(bgBlur = v) } },
                 )
+                switch(
+                    "Zoom wallpaper while browsing",
+                    a.browseZoom,
+                    { v -> act.appearance { it.copy(browseZoom = v) } },
+                    summary = "The wallpaper zooms in when you open the browser and a little more with every folder",
+                )
+                if (a.browseZoom) {
+                    slider(
+                        "Zoom amount",
+                        a.browseZoomStrength,
+                        0.1f..1.5f,
+                        steps = 13,
+                        valueLabel = { "${(it * 100).roundToInt()}%" },
+                        onChange = { v -> act.appearance { it.copy(browseZoomStrength = v) } },
+                    )
+                    switch(
+                        "Blur during the zoom",
+                        a.browseBlur,
+                        { v -> act.appearance { it.copy(browseBlur = v) } },
+                        summary = "Blur the wallpaper as it zooms",
+                    )
+                }
+                if (a.browseZoom && a.browseBlur) {
+                    slider(
+                        "Blur strength",
+                        a.browseBlurStrength,
+                        0.1f..1f,
+                        steps = 8,
+                        valueLabel = { "${(it * 100).roundToInt()}%" },
+                        onChange = { v -> act.appearance { it.copy(browseBlurStrength = v) } },
+                    )
+                }
             }
         }
         SettingsGroup(stringResource(R.string.settings_group_text_shapes)) {
