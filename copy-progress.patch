@@ -1,0 +1,406 @@
+diff --git a/app/src/main/java/com/s2by/files/core/fs/FileOperations.kt b/app/src/main/java/com/s2by/files/core/fs/FileOperations.kt
+index c943b1a..298d00f 100644
+--- a/app/src/main/java/com/s2by/files/core/fs/FileOperations.kt
++++ b/app/src/main/java/com/s2by/files/core/fs/FileOperations.kt
+@@ -9,3 +9,7 @@ import kotlinx.coroutines.currentCoroutineContext
+ import kotlinx.coroutines.ensureActive
++import kotlinx.coroutines.job
+ import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.channels.Channel
++import kotlinx.coroutines.flow.buffer
++import kotlinx.coroutines.flow.channelFlow
+ import kotlinx.coroutines.flow.flow
+@@ -176,7 +180,10 @@ object FileOperations {
+         keepTime: Boolean,
+-    ): Flow<OpProgress> = flow {
++    ): Flow<OpProgress> = channelFlow {
+         val dest = to.file(destDir)
+-        val totalBytes = items.sumOf { FsUtil.sizeOf(from.file(it.path), from) }
+-        val totalFiles = items.size
++        val itemBytes = items.map { FsUtil.sizeOf(from.file(it.path), from) }
++        val itemFiles = items.map { FsUtil.countFiles(from.file(it.path), from) }
++        val totalBytes = itemBytes.sum()
++        val totalFiles = itemFiles.sum()
+         var doneBytes = 0L
++        var doneFiles = 0
+         var done = 0
+@@ -186,5 +193,37 @@ object FileOperations {
+ 
+-        for (item in items) {
++        val job = currentCoroutineContext().job
++        var current = ""
++        var lastSent = 0L
++        // Progress inside a single big file or folder: sent a few times a second, never blocking the copy.
++        val listener = object : TransferListener {
++            override fun onFile(name: String) {
++                current = name
++                report(force = true)
++            }
++
++            override fun onBytes(count: Long) {
++                doneBytes += count
++                report(force = false)
++            }
++
++            override fun onFileDone() {
++                doneFiles++
++            }
++
++            override fun checkCancelled() = job.ensureActive()
++
++            private fun report(force: Boolean) {
++                val now = System.nanoTime()
++                if (!force && now - lastSent < 100_000_000L) return
++                lastSent = now
++                trySend(OpProgress.Running(current, doneBytes, totalBytes, doneFiles, totalFiles))
++            }
++        }
++
++        for ((index, item) in items.withIndex()) {
+             currentCoroutineContext().ensureActive()
+-            emit(OpProgress.Running(item.name, doneBytes, totalBytes, done, totalFiles))
++            val startBytes = doneBytes
++            val startFiles = doneFiles
++            current = item.name
++            send(OpProgress.Running(item.name, doneBytes, totalBytes, doneFiles, totalFiles))
+             val src = from.file(item.path)
+@@ -223,6 +262,6 @@ object FileOperations {
+ 
+-            val ok = runCatching { transferOne(src, target, move, merge, from, to, keepTime) }.getOrDefault(false)
++            val ok = runCatching { transferOne(src, target, move, merge, from, to, keepTime, listener) }.getOrDefault(false)
++            currentCoroutineContext().ensureActive()
+             if (ok) {
+                 done++
+-                doneBytes += FsUtil.sizeOf(target, to)
+                 created += target.absolutePath
+@@ -231,9 +270,20 @@ object FileOperations {
+             }
++            doneBytes = startBytes + itemBytes[index]
++            doneFiles = startFiles + itemFiles[index]
+         }
+-        emit(OpProgress.Finished(done, failed, skipped, created))
+-    }.flowOn(Dispatchers.IO)
++        send(OpProgress.Finished(done, failed, skipped, created))
++    }.buffer(Channel.CONFLATED).flowOn(Dispatchers.IO)
+ 
+-    private fun transferOne(src: File, target: File, move: Boolean, merge: Boolean, from: FileAccess, to: FileAccess, keepTime: Boolean): Boolean {
++    private fun transferOne(
++        src: File,
++        target: File,
++        move: Boolean,
++        merge: Boolean,
++        from: FileAccess,
++        to: FileAccess,
++        keepTime: Boolean,
++        listener: TransferListener,
++    ): Boolean {
+         if (merge) {
+-            val copied = FsUtil.copyTree(src, target, from, overwrite = true, to = to, keepTime = move || keepTime)
++            val copied = FsUtil.copyTree(src, target, from, overwrite = true, to = to, keepTime = move || keepTime, listener = listener)
+             return if (move) copied && FsUtil.deleteRecursively(src, from) else copied
+@@ -241,3 +291,7 @@ object FileOperations {
+         return com.s2by.files.core.util.PerfLog.time("fileop", "${if (move) "move" else "copy"} ${src.name}") {
+-            if (move) FsUtil.move(src, target, from, to) else FsUtil.copyTree(src, target, from, overwrite = false, to = to, keepTime = keepTime)
++            if (move) {
++                FsUtil.move(src, target, from, to, listener)
++            } else {
++                FsUtil.copyTree(src, target, from, overwrite = false, to = to, keepTime = keepTime, listener = listener)
++            }
+         }
+diff --git a/app/src/main/java/com/s2by/files/core/fs/FsUtil.kt b/app/src/main/java/com/s2by/files/core/fs/FsUtil.kt
+index a895fc8..314af94 100644
+--- a/app/src/main/java/com/s2by/files/core/fs/FsUtil.kt
++++ b/app/src/main/java/com/s2by/files/core/fs/FsUtil.kt
+@@ -8,2 +8,10 @@ import java.io.IOException
+ 
++/** Told about a copy as it happens, and asked whether to carry on. Used for byte-level progress and cancelling. */
++interface TransferListener {
++    fun onFile(name: String)
++    fun onBytes(count: Long)
++    fun onFileDone()
++    fun checkCancelled()
++}
++
+ object FsUtil {
+@@ -107,2 +115,3 @@ object FsUtil {
+         keepTime: Boolean = true,
++        listener: TransferListener? = null,
+     ): Boolean {
+@@ -113,3 +122,4 @@ object FsUtil {
+             for (child in children) {
+-                if (!copyTree(child, to.child(dst, child.name), from, overwrite, to, keepTime)) ok = false
++                listener?.checkCancelled()
++                if (!copyTree(child, to.child(dst, child.name), from, overwrite, to, keepTime, listener)) ok = false
+             }
+@@ -122,6 +132,26 @@ object FsUtil {
+         dst.parentFile?.let { if (!it.isDirectory) it.mkdirs() }
+-        from.openInput(src).use { input ->
+-            to.openOutput(dst).use { output -> input.copyTo(output, 64 * 1024) }
++        listener?.onFile(src.name)
++        try {
++            from.openInput(src).use { input ->
++                to.openOutput(dst).use { output ->
++                    if (listener == null) {
++                        input.copyTo(output, 64 * 1024)
++                    } else {
++                        val buffer = ByteArray(64 * 1024)
++                        while (true) {
++                            listener.checkCancelled()
++                            val n = input.read(buffer)
++                            if (n < 0) break
++                            output.write(buffer, 0, n)
++                            listener.onBytes(n.toLong())
++                        }
++                    }
++                }
++            }
++        } catch (e: java.util.concurrent.CancellationException) {
++            runCatching { dst.delete() }
++            throw e
+         }
+         if (keepTime) dst.setLastModified(src.lastModified())
++        listener?.onFileDone()
+         return true
+@@ -129,5 +159,5 @@ object FsUtil {
+ 
+-    fun move(src: File, dst: File, from: FileAccess = LocalFileAccess, to: FileAccess = from): Boolean {
++    fun move(src: File, dst: File, from: FileAccess = LocalFileAccess, to: FileAccess = from, listener: TransferListener? = null): Boolean {
+         if (from.sameProcessAs(to) && src.renameTo(dst)) return true
+-        val copied = runCatching { copyTree(src, dst, from, overwrite = false, to = to) }.getOrDefault(false)
++        val copied = runCatching { copyTree(src, dst, from, overwrite = false, to = to, listener = listener) }.getOrDefault(false)
+         if (!copied) return false
+@@ -136,2 +166,8 @@ object FsUtil {
+ 
++    /** How many files (not folders) are in this item, counting the item itself if it is a file. */
++    fun countFiles(file: File, access: FileAccess = LocalFileAccess): Int {
++        if (access.isSymlink(file) || !file.isDirectory) return if (file.exists()) 1 else 0
++        return file.listFiles()?.sumOf { countFiles(it, access) } ?: 0
++    }
++
+     fun sizeOf(file: File, access: FileAccess = LocalFileAccess): Long {
+diff --git a/app/src/main/java/com/s2by/files/feature/explorer/ExplorerScreen.kt b/app/src/main/java/com/s2by/files/feature/explorer/ExplorerScreen.kt
+index def6d7d..0e944bd 100644
+--- a/app/src/main/java/com/s2by/files/feature/explorer/ExplorerScreen.kt
++++ b/app/src/main/java/com/s2by/files/feature/explorer/ExplorerScreen.kt
+@@ -678,3 +678,3 @@ fun ExplorerScreen(
+ 
+-    ui.task?.let { TaskOverlay(it) }
++    ui.task?.let { TaskOverlay(it, onCancel = if (it.cancellable) vm::cancelTask else null) }
+     ui.build?.let { com.s2by.files.feature.build.BuildDialog(it, onClose = vm::closeBuild) }
+diff --git a/app/src/main/java/com/s2by/files/feature/explorer/ExplorerState.kt b/app/src/main/java/com/s2by/files/feature/explorer/ExplorerState.kt
+index c1abcdf..5364d02 100644
+--- a/app/src/main/java/com/s2by/files/feature/explorer/ExplorerState.kt
++++ b/app/src/main/java/com/s2by/files/feature/explorer/ExplorerState.kt
+@@ -108,5 +108,12 @@ data class TaskState(
+     val indeterminate: Boolean = false,
++    val doneBytes: Long = 0,
++    val totalBytes: Long = 0,
++    val doneFiles: Int = 0,
++    val totalFiles: Int = 0,
++    /** When the task began, in milliseconds. Zero means the details (speed, times) are not shown. */
++    val startedAt: Long = 0,
++    val cancellable: Boolean = false,
+ )
+ 
+-fun taskState(title: String, p: OpProgress.Running): TaskState {
++fun taskState(title: String, p: OpProgress.Running, startedAt: Long = 0, cancellable: Boolean = false): TaskState {
+     val fraction = when {
+@@ -121,2 +128,8 @@ fun taskState(title: String, p: OpProgress.Running): TaskState {
+         indeterminate = p.totalBytes <= 0 && p.totalFiles <= 0,
++        doneBytes = p.doneBytes,
++        totalBytes = p.totalBytes,
++        doneFiles = p.doneFiles,
++        totalFiles = p.totalFiles,
++        startedAt = startedAt,
++        cancellable = cancellable,
+     )
+diff --git a/app/src/main/java/com/s2by/files/feature/explorer/ExplorerViewModel.kt b/app/src/main/java/com/s2by/files/feature/explorer/ExplorerViewModel.kt
+index 68c4bb3..885169d 100644
+--- a/app/src/main/java/com/s2by/files/feature/explorer/ExplorerViewModel.kt
++++ b/app/src/main/java/com/s2by/files/feature/explorer/ExplorerViewModel.kt
+@@ -1225,2 +1225,11 @@ class ExplorerViewModel(
+ 
++    private var taskJob: Job? = null
++    private var userCancelled = false
++
++    /** Stops the running copy, move or similar. Files already copied stay where they are. */
++    fun cancelTask() {
++        userCancelled = true
++        taskJob?.cancel()
++    }
++
+     private fun runTask(
+@@ -1233,4 +1242,6 @@ class ExplorerViewModel(
+     ) {
+-        viewModelScope.launch {
+-            _state.update { it.copy(task = TaskState(title = title, indeterminate = true)) }
++        val started = System.currentTimeMillis()
++        userCancelled = false
++        taskJob = viewModelScope.launch {
++            _state.update { it.copy(task = TaskState(title = title, indeterminate = true, startedAt = started, cancellable = true)) }
+             try {
+@@ -1238,3 +1249,3 @@ class ExplorerViewModel(
+                     when (p) {
+-                        is OpProgress.Running -> _state.update { it.copy(task = taskState(title, p)) }
++                        is OpProgress.Running -> _state.update { it.copy(task = taskState(title, p, started, cancellable = true)) }
+                         is OpProgress.Finished -> {
+@@ -1258,2 +1269,6 @@ class ExplorerViewModel(
+             } catch (e: CancellationException) {
++                if (userCancelled) {
++                    postMessage(tr(R.string.explorer_task_cancelled, title))
++                    refreshAll()
++                }
+                 throw e
+diff --git a/app/src/main/java/com/s2by/files/feature/explorer/components/TaskOverlay.kt b/app/src/main/java/com/s2by/files/feature/explorer/components/TaskOverlay.kt
+index d382a09..0aa0213 100644
+--- a/app/src/main/java/com/s2by/files/feature/explorer/components/TaskOverlay.kt
++++ b/app/src/main/java/com/s2by/files/feature/explorer/components/TaskOverlay.kt
+@@ -2,3 +2,5 @@ package com.s2by.files.feature.explorer.components
+ 
++import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.fillMaxWidth
+@@ -10,8 +12,20 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableDoubleStateOf
++import androidx.compose.runtime.mutableLongStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.dp
++import com.s2by.files.R
++import com.s2by.files.core.util.Formatters
+ import com.s2by.files.feature.explorer.TaskState
+ import com.s2by.files.ui.theme.glassDialog
++import kotlinx.coroutines.delay
++import kotlin.math.roundToInt
+ 
+@@ -19,7 +33,32 @@ import com.s2by.files.ui.theme.glassDialog
+ @Composable
+-fun TaskOverlay(task: TaskState) {
++fun TaskOverlay(task: TaskState, onCancel: (() -> Unit)? = null) {
++    val detailed = task.startedAt > 0 && !task.indeterminate
++    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
++    var speed by remember { mutableDoubleStateOf(0.0) }
++    val samples = remember { ArrayDeque<Pair<Long, Long>>() }
++
++    if (detailed) {
++        LaunchedEffect(task.startedAt) {
++            while (true) {
++                now = System.currentTimeMillis()
++                delay(500)
++            }
++        }
++        // Speed over the last few seconds, so it follows the copy instead of averaging the whole run.
++        LaunchedEffect(task.doneBytes) {
++            val t = System.currentTimeMillis()
++            samples.addLast(t to task.doneBytes)
++            while (samples.size > 2 && t - samples.first().first > 4000) samples.removeFirst()
++            val first = samples.first()
++            val dt = t - first.first
++            if (dt >= 400) speed = (task.doneBytes - first.second) * 1000.0 / dt
++        }
++    }
++
+     AlertDialog(
+         modifier = Modifier.glassDialog(),
+-        onDismissRequest = {  },
+-        confirmButton = {},
++        onDismissRequest = { },
++        confirmButton = {
++            if (onCancel != null) TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
++        },
+         title = { Text(task.title) },
+@@ -32,3 +71,3 @@ fun TaskOverlay(task: TaskState) {
+                         overflow = TextOverflow.Ellipsis,
+-                        style = MaterialTheme.typography.bodySmall,
++                        style = MaterialTheme.typography.bodyMedium,
+                         modifier = Modifier.padding(bottom = 12.dp),
+@@ -44,2 +83,36 @@ fun TaskOverlay(task: TaskState) {
+                 }
++                if (detailed) {
++                    val elapsed = (now - task.startedAt).coerceAtLeast(0)
++                    val average = if (elapsed > 0) task.doneBytes * 1000.0 / elapsed else 0.0
++                    val rate = if (speed > 0) speed else average
++                    val remaining = when {
++                        task.totalBytes > 0 && rate > 0 -> ((task.totalBytes - task.doneBytes).coerceAtLeast(0) / rate * 1000).toLong()
++                        task.fraction > 0.02f -> (elapsed * (1 - task.fraction) / task.fraction).toLong()
++                        else -> -1L
++                    }
++                    val dash = "–"
++                    Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
++                        StatRow(
++                            stringResource(R.string.task_progress) to stringResource(R.string.ui_percent, (task.fraction * 100).roundToInt()),
++                            stringResource(R.string.task_files) to
++                                if (task.totalFiles > 0) stringResource(R.string.task_of, task.doneFiles, task.totalFiles) else dash,
++                        )
++                        StatRow(
++                            stringResource(R.string.task_left) to
++                                if (task.totalFiles > 0) (task.totalFiles - task.doneFiles).coerceAtLeast(0).toString() else dash,
++                            stringResource(R.string.task_size) to
++                                if (task.totalBytes > 0) {
++                                    stringResource(R.string.task_of_size, Formatters.size(task.doneBytes), Formatters.size(task.totalBytes))
++                                } else {
++                                    dash
++                                },
++                        )
++                        StatRow(
++                            stringResource(R.string.task_speed) to
++                                if (task.totalBytes > 0 && rate > 0) stringResource(R.string.task_per_second, Formatters.size(rate.toLong())) else dash,
++                            stringResource(R.string.task_elapsed) to duration(elapsed),
++                        )
++                        StatRow(stringResource(R.string.task_remaining) to if (remaining >= 0) duration(remaining) else dash)
++                    }
++                }
+             }
+@@ -48 +121,25 @@ fun TaskOverlay(task: TaskState) {
+ }
++
++@Composable
++private fun StatRow(first: Pair<String, String>, second: Pair<String, String>? = null) {
++    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
++        Stat(first, Modifier.weight(1f))
++        if (second != null) Stat(second, Modifier.weight(1f))
++    }
++}
++
++@Composable
++private fun Stat(item: Pair<String, String>, modifier: Modifier) {
++    Column(modifier) {
++        Text(item.first, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
++        Text(item.second, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
++    }
++}
++
++private fun duration(millis: Long): String {
++    val total = (millis / 1000).coerceAtLeast(0)
++    val h = total / 3600
++    val m = (total % 3600) / 60
++    val s = total % 60
++    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
++}
+diff --git a/app/src/main/res/values/strings_explorer.xml b/app/src/main/res/values/strings_explorer.xml
+index aa61050..f721c67 100644
+--- a/app/src/main/res/values/strings_explorer.xml
++++ b/app/src/main/res/values/strings_explorer.xml
+@@ -55,2 +55,13 @@
+     <string name="explorer_opening">Opening %1$s</string>
++    <string name="task_progress">Progress</string>
++    <string name="task_files">Files</string>
++    <string name="task_left">Files left</string>
++    <string name="task_size">Copied</string>
++    <string name="task_speed">Speed</string>
++    <string name="task_elapsed">Elapsed</string>
++    <string name="task_remaining">Time left</string>
++    <string name="task_of">%1$d of %2$d</string>
++    <string name="task_of_size">%1$s of %2$s</string>
++    <string name="task_per_second">%1$s/s</string>
++    <string name="explorer_task_cancelled">%1$s cancelled</string>
+     <string name="explorer_task_failed">Failed %1$d: %2$s</string>

@@ -8,7 +8,7 @@
         <item quantity="one">%1$d rule</item>
         <item quantity="other">%1$d rules</item>
     </plurals>
-    <string name="org_preview">Preview and organise</string>
+    <string name="org_preview">Preview</string>
     <string name="org_edit">Edit</string>
     <string name="org_delete">Delete organiser</string>
     <string name="org_source">Folder to organise</string>

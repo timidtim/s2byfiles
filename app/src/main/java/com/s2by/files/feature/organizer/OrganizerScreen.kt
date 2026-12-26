@@ -215,14 +215,14 @@ private fun OrganizerList(ui: OrganizerUiState, vm: OrganizerViewModel) {
                         pluralStringResource(R.plurals.org_rules, o.rules.size, o.rules.size),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = { vm.preview(o) }, enabled = !ui.working && !ui.planning) {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = { vm.preview(o) }, enabled = !ui.working && !ui.planning, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                            Text(stringResource(R.string.org_preview), Modifier.padding(start = 6.dp))
+                            Text(stringResource(R.string.org_preview), Modifier.padding(start = 6.dp), maxLines = 1)
                         }
                         OutlinedButton(onClick = { vm.edit(o) }) {
                             Icon(Icons.Rounded.Edit, contentDescription = null)
-                            Text(stringResource(R.string.org_edit), Modifier.padding(start = 6.dp))
+                            Text(stringResource(R.string.org_edit), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                         }
                     }
                 }
