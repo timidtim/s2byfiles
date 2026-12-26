@@ -118,6 +118,7 @@ import com.s2by.files.feature.ninepatch.NinePatchScreen
 import com.s2by.files.feature.open.OpenWithDialog
 import com.s2by.files.feature.remote.RemoteScreen
 import com.s2by.files.feature.duplicates.DuplicatesScreen
+import com.s2by.files.feature.organizer.OrganizerScreen
 import com.s2by.files.feature.search.SearchScreen
 import com.s2by.files.feature.settings.SettingsPage
 import com.s2by.files.feature.settings.SettingsScreen
@@ -146,6 +147,7 @@ sealed interface Route {
     data class Hex(val path: String) : Route
     data class Search(val root: String) : Route
     data class Duplicates(val root: String) : Route
+    data class Organizer(val source: String?) : Route
     data class ApkInfo(val path: String) : Route
     data class Archive(val path: String) : Route
     data class Image(val path: String) : Route
@@ -330,7 +332,7 @@ fun AppShell(
 
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
     BackHandler(
-        enabled = route == Route.Settings || route == Route.HomeLook || route is Route.Customize || route == Route.RecycleBin || route is Route.Search || route is Route.Duplicates || route is Route.ApkInfo ||
+        enabled = route == Route.Settings || route == Route.HomeLook || route is Route.Customize || route == Route.RecycleBin || route is Route.Search || route is Route.Duplicates || route is Route.Organizer || route is Route.ApkInfo ||
             route == Route.ColorPicker,
     ) {
         stack.pop()
@@ -384,6 +386,7 @@ fun AppShell(
                         onColorPicker = { push(Route.ColorPicker) },
                         onSigningKeys = { push(Route.SigningKeys) },
                         onPlugins = { push(Route.Plugins) },
+                        onOrganizer = { push(Route.Organizer(null)) },
                         onVault = {
                             vm.openVault()
                             scope.launch { drawerState.close() }
@@ -427,6 +430,7 @@ fun AppShell(
                     onCompare = { a, b -> stack.push(Route.Compare(a.path, b.path)) },
                     onOpenSearch = { stack.push(Route.Search(it)) },
                     onOpenDuplicates = { stack.push(Route.Duplicates(it)) },
+                    onOpenOrganizer = { stack.push(Route.Organizer(it)) },
                     onOpenDrawer = openDrawer,
                     onHome = { showHome = true },
                     onCustomize = { tab -> stack.push(Route.Customize(tab)) },
@@ -705,6 +709,7 @@ private fun Screen(
             },
             onOpenDuplicates = { actions.push(Route.Duplicates(it)) },
         )
+        is Route.Organizer -> OrganizerScreen(source = r.source, onBack = actions.pop)
         is Route.Duplicates -> DuplicatesScreen(
             root = r.root,
             onBack = actions.pop,

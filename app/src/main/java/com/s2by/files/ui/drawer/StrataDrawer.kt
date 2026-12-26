@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Image
@@ -130,6 +131,7 @@ class DrawerActions(
     val onSigningKeys: () -> Unit,
     val onPlugins: () -> Unit,
     val onVault: () -> Unit = {},
+    val onOrganizer: () -> Unit = {},
 )
 
 private class Place(@StringRes val label: Int, val icon: ImageVector, val folder: String, val shape: RoundedPolygon)
@@ -225,6 +227,7 @@ fun StrataDrawerContent(
                 DrawerLink(stringResource(R.string.color_picker_title), Icons.Rounded.Palette, actions.onColorPicker),
                 DrawerLink(stringResource(R.string.keys_title), Icons.Rounded.Key, actions.onSigningKeys),
                 DrawerLink(stringResource(R.string.plugin_title), Icons.Rounded.Extension, actions.onPlugins),
+                DrawerLink(stringResource(R.string.org_title), Icons.Rounded.Category, actions.onOrganizer),
             ),
             MaterialShapes.Cookie9Sided,
             Modifier.stagger(),

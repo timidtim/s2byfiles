@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="org_title">Folder organiser</string>
+    <string name="org_empty_title">No organisers yet</string>
+    <string name="org_empty_body">An organiser sorts the files in a folder into other folders by extension, for example Downloads into Images, Videos and Documents.</string>
+    <string name="org_add">New organiser</string>
+    <plurals name="org_rules">
+        <item quantity="one">%1$d rule</item>
+        <item quantity="other">%1$d rules</item>
+    </plurals>
+    <string name="org_preview">Preview and organise</string>
+    <string name="org_edit">Edit</string>
+    <string name="org_delete">Delete organiser</string>
+    <string name="org_source">Folder to organise</string>
+    <string name="org_subfolders">Include subfolders</string>
+    <string name="org_subfolders_sum">Also sort files inside the folders below it. Destination folders are left alone</string>
+    <string name="org_conflict">If a file with the same name is already there</string>
+    <string name="org_rules">Rules</string>
+    <string name="org_rule_name">Name</string>
+    <string name="org_rule_ext">Extensions</string>
+    <string name="org_rule_ext_hint">jpg png gif</string>
+    <string name="org_rule_dest">Move to</string>
+    <string name="org_rule_dest_hint">A folder, or a name inside the organised folder</string>
+    <string name="org_add_rule">Add rule</string>
+    <string name="org_add_defaults">Add common rules</string>
+    <string name="org_pick_folder">Choose folder</string>
+    <string name="org_use_folder">Use this folder</string>
+    <string name="org_no_source">Choose a folder to organise first</string>
+    <string name="org_nothing">Nothing to organise: no file matches a rule</string>
+    <plurals name="org_move_title">
+        <item quantity="one">Move %1$d file?</item>
+        <item quantity="other">Move %1$d files?</item>
+    </plurals>
+    <string name="org_plan_line">%1$s · %2$d files</string>
+    <string name="org_plan_note">Hidden files, unfinished downloads and files changed in the last minute are skipped.</string>
+    <string name="org_move">Move</string>
+    <string name="org_scanning">Looking for files to move</string>
+    <string name="org_working">Moving %1$d of %2$d</string>
+    <plurals name="org_done">
+        <item quantity="one">Moved %1$d file</item>
+        <item quantity="other">Moved %1$d files</item>
+    </plurals>
+    <string name="org_failed">%1$d failed</string>
+    <plurals name="org_undone">
+        <item quantity="one">Moved %1$d file back</item>
+        <item quantity="other">Moved %1$d files back</item>
+    </plurals>
+    <string name="org_organise_here">Organise this folder</string>
+</resources>

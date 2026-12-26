@@ -157,6 +157,7 @@ fun ExplorerScreen(
     onCompare: (FileItem, FileItem) -> Unit,
     onOpenSearch: (String) -> Unit,
     onOpenDuplicates: (String) -> Unit = {},
+    onOpenOrganizer: (String) -> Unit = {},
     onOpenDrawer: () -> Unit,
     onHome: () -> Unit,
     onCustomize: (ToolbarTab) -> Unit = {},
@@ -305,6 +306,10 @@ fun ExplorerScreen(
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.dup_find)) },
                                         onClick = { overflow = false; onOpenDuplicates(ui.activePane.path) },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.org_organise_here)) },
+                                        onClick = { overflow = false; onOpenOrganizer(ui.activePane.path) },
                                     )
                                 }
                                 DropdownMenuItem(text = { Text(stringResource(R.string.explorer_jump_to_path_more)) }, onClick = { overflow = false; dialog = Dialog.JumpTo(ui.active) })
