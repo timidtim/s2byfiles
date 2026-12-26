@@ -22,6 +22,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+enum class DupKeep { OLDEST, NEWEST, SHORTEST_PATH, SHORTEST_NAME }
+
+enum class DupSort { WASTED, SIZE, COPIES, NAME }
+
+fun sortGroups(groups: List<DuplicateGroup>, sort: DupSort): List<DuplicateGroup> = when (sort) {
+    DupSort.WASTED -> groups.sortedByDescending { it.wasted }
+    DupSort.SIZE -> groups.sortedByDescending { it.size }
+    DupSort.COPIES -> groups.sortedWith(compareByDescending<DuplicateGroup> { it.files.size }.thenByDescending { it.wasted })
+    DupSort.NAME -> groups.sortedBy { it.files.first().name.lowercase() }
+}
+
+private val COPY_NAME = Regex("""(?i)(\(\d+\)|\[\d+]|[ _-]copy( \d+)?$|^copy of |^copy_)""")
+
 data class DuplicatesUiState(
     val root: String = "",
     val includeHidden: Boolean = false,
@@ -32,10 +45,13 @@ data class DuplicatesUiState(
     val groups: List<DuplicateGroup> = emptyList(),
     val finished: Boolean = false,
     val selected: Set<String> = emptySet(),
+    val sort: DupSort = DupSort.WASTED,
     val task: TaskState? = null,
     val message: String? = null,
 ) {
     val reclaimable: Long get() = groups.sumOf { it.wasted }
+    /** Groups where every copy is ticked, so deleting would leave none. */
+    val emptiedGroups: Int get() = groups.count { g -> g.files.all { it.path in selected } }
     val selectedSize: Long get() = groups.sumOf { g -> g.files.filter { it.path in selected }.sumOf { it.size } }
 }
 
@@ -75,22 +91,41 @@ class DuplicatesViewModel : ViewModel() {
         _state.update { it.copy(running = false) }
     }
 
-    /** Ticks a file. At least one copy in every group always stays unticked. */
     fun toggle(item: FileItem) = _state.update { s ->
-        if (item.path in s.selected) return@update s.copy(selected = s.selected - item.path)
-        val group = s.groups.firstOrNull { g -> g.files.any { it.path == item.path } } ?: return@update s
-        val ticked = group.files.count { it.path in s.selected }
-        if (ticked + 1 >= group.files.size) s else s.copy(selected = s.selected + item.path)
+        s.copy(selected = if (item.path in s.selected) s.selected - item.path else s.selected + item.path)
     }
 
-    /** Ticks every copy except one per group: the oldest if [keepOldest], else the newest. */
-    fun selectAllBut(keepOldest: Boolean) = _state.update { s ->
+    fun setSort(v: DupSort) = _state.update { it.copy(sort = v) }
+
+    /** Ticks every copy except one per group, chosen by [keep]. */
+    fun selectAllBut(keep: DupKeep) = _state.update { s ->
         s.copy(
             selected = s.groups.flatMap { g ->
-                val keep = if (keepOldest) g.files.first() else g.files.last()
-                g.files.filter { it.path != keep.path }.map { it.path }
+                val kept = when (keep) {
+                    DupKeep.OLDEST -> g.files.first()
+                    DupKeep.NEWEST -> g.files.last()
+                    DupKeep.SHORTEST_PATH -> g.files.minBy { it.path.length }
+                    DupKeep.SHORTEST_NAME -> g.files.minBy { it.name.length }
+                }
+                g.files.filter { it.path != kept.path }.map { it.path }
             }.toSet(),
         )
+    }
+
+    /** Ticks copies whose names look like "name (1)", "name - Copy" or "Copy of name". A group where every name does keeps its oldest file. */
+    fun selectCopyNames() {
+        val s = _state.value
+        val picked = s.groups.flatMap { g ->
+            val copies = g.files.filter { COPY_NAME.containsMatchIn(it.name.substringBeforeLast('.')) }
+            if (copies.size == g.files.size) copies.drop(1) else copies
+        }.map { it.path }.toSet()
+        if (picked.isEmpty()) _state.update { it.copy(message = tr(R.string.dup_no_copies)) }
+        else _state.update { it.copy(selected = picked) }
+    }
+
+    /** Swaps ticked and unticked files. */
+    fun invertSelection() = _state.update { s ->
+        s.copy(selected = s.groups.flatMap { g -> g.files.filter { it.path !in s.selected }.map { it.path } }.toSet())
     }
 
     fun clearSelection() = _state.update { it.copy(selected = emptySet()) }

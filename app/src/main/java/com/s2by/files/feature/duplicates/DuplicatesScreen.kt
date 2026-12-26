@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -88,6 +89,7 @@ fun DuplicatesScreen(
     val snackbar = remember { SnackbarHostState() }
     var menu by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
+    val shown = remember(ui.groups, ui.sort) { sortGroups(ui.groups, ui.sort) }
 
     LaunchedEffect(ui.message) {
         ui.message?.let {
@@ -132,16 +134,45 @@ fun DuplicatesScreen(
                             GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.dup_keep_oldest)) },
-                                    onClick = { menu = false; vm.selectAllBut(keepOldest = true) },
+                                    onClick = { menu = false; vm.selectAllBut(DupKeep.OLDEST) },
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.dup_keep_newest)) },
-                                    onClick = { menu = false; vm.selectAllBut(keepOldest = false) },
+                                    onClick = { menu = false; vm.selectAllBut(DupKeep.NEWEST) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.dup_keep_shortest_path)) },
+                                    onClick = { menu = false; vm.selectAllBut(DupKeep.SHORTEST_PATH) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.dup_keep_shortest_name)) },
+                                    onClick = { menu = false; vm.selectAllBut(DupKeep.SHORTEST_NAME) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.dup_tick_copies)) },
+                                    onClick = { menu = false; vm.selectCopyNames() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.dup_invert)) },
+                                    onClick = { menu = false; vm.invertSelection() },
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.common_clear_selection)) },
                                     onClick = { menu = false; vm.clearSelection() },
                                 )
+                                HorizontalDivider()
+                                listOf(
+                                    DupSort.WASTED to R.string.dup_sort_wasted,
+                                    DupSort.SIZE to R.string.dup_sort_size,
+                                    DupSort.COPIES to R.string.dup_sort_copies,
+                                    DupSort.NAME to R.string.dup_sort_name,
+                                ).forEach { (mode, label) ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(label)) },
+                                        trailingIcon = { if (ui.sort == mode) Icon(Icons.Rounded.Check, contentDescription = null) },
+                                        onClick = { menu = false; vm.setSort(mode) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -227,7 +258,7 @@ fun DuplicatesScreen(
                     contentPadding = PaddingValues(8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    ui.groups.forEach { g ->
+                    shown.forEach { g ->
                         item(key = "h:" + g.files.first().path) {
                             Text(
                                 stringResource(R.string.dup_group, g.files.size, Formatters.size(g.size)),
@@ -257,7 +288,19 @@ fun DuplicatesScreen(
             icon = Icons.Rounded.DeleteSweep,
             tone = ArtTone.ERROR,
             shapes = HeroShapes.danger,
-            text = { Text(stringResource(R.string.dup_confirm, ui.selected.size, Formatters.size(ui.selectedSize))) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.dup_confirm, ui.selected.size, Formatters.size(ui.selectedSize)))
+                    val emptied = ui.emptiedGroups
+                    if (emptied > 0) {
+                        Text(
+                            pluralStringResource(R.plurals.dup_confirm_empty, emptied, emptied),
+                            Modifier.padding(top = 8.dp),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { confirm = false; vm.deleteSelected() }) {
                     Text(stringResource(R.string.dup_to_bin), color = MaterialTheme.colorScheme.error)
