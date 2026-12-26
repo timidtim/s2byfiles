@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.EnhancedEncryption
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Flip
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.FolderZip
@@ -100,6 +101,7 @@ val SelectionAction.icon: ImageVector
         SelectionAction.CHECKSUM -> Icons.Rounded.Fingerprint
         SelectionAction.SPLIT -> Icons.AutoMirrored.Rounded.CallSplit
         SelectionAction.ENCRYPT -> Icons.Rounded.EnhancedEncryption
+        SelectionAction.ADD_TO_CLIPBOARD -> Icons.Rounded.LibraryAdd
         SelectionAction.SELECT_ALL -> Icons.Rounded.SelectAll
         SelectionAction.INVERT -> Icons.Rounded.Flip
     }

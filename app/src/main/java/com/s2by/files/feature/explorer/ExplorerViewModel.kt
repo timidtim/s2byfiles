@@ -518,6 +518,30 @@ class ExplorerViewModel(
 
     fun clearClipboard() = _state.update { it.copy(clipboard = null) }
 
+    /** Adds the selection to what is already on the clipboard, which may come from other folders. */
+    fun addToClipboard(pane: Pane) {
+        val items = selectedItems(pane)
+        if (items.isEmpty()) return
+        val clip = _state.value.clipboard ?: return copySelectionToClipboard(pane, move = false)
+        val ps = _state.value.pane(pane)
+        if (RemoteUri.isRemote(clip.sourceDir) || RemoteUri.isRemote(ps.path) || clip.viaRoot != ps.viaRoot) {
+            postMessage(tr(R.string.explorer_clip_mixed))
+            return
+        }
+        val known = clip.items.mapTo(HashSet()) { it.path }
+        val merged = clip.items + items.filter { it.path !in known }
+        _state.update { it.copy(clipboard = clip.copy(items = merged)) }
+        UiSounds.play(UiSound.POP)
+        clearSelection(pane)
+        postMessage(trPlural(R.plurals.explorer_clip_added, items.size, items.size, merged.size))
+    }
+
+    fun removeFromClipboard(path: String) = _state.update { s ->
+        val clip = s.clipboard ?: return@update s
+        val left = clip.items.filter { it.path != path }
+        s.copy(clipboard = if (left.isEmpty()) null else clip.copy(items = left))
+    }
+
     fun paste(pane: Pane) {
         val clip = _state.value.clipboard ?: return
         val dst = _state.value.pane(pane)
@@ -558,7 +582,7 @@ class ExplorerViewModel(
         }, sound = UiSound.LAND) { done ->
             _state.update { it.copy(clipboard = null) }
             refreshAllRevealing(dst.path, done.created)
-            if (clip.move) offerMoveUndo(done.created, clip.sourceDir, dst.path)
+            if (clip.move && clip.items.all { it.parentPath == clip.sourceDir }) offerMoveUndo(done.created, clip.sourceDir, dst.path)
         }
     }
 

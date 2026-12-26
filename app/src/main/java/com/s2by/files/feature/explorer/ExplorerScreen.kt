@@ -98,6 +98,7 @@ import com.s2by.files.feature.explorer.components.CreateArchiveDialog
 import com.s2by.files.feature.explorer.components.CreateLinkDialog
 import com.s2by.files.feature.explorer.components.DeleteDialog
 import com.s2by.files.feature.explorer.components.EncryptDialog
+import com.s2by.files.feature.explorer.components.ClipboardDialog
 import com.s2by.files.feature.explorer.components.ExplorerBottomBar
 import com.s2by.files.feature.explorer.components.InputDialog
 import com.s2by.files.feature.explorer.components.InputSelection
@@ -169,6 +170,7 @@ fun ExplorerScreen(
     var dialog by remember { mutableStateOf<Dialog>(Dialog.None) }
     var overflow by remember { mutableStateOf(false) }
     var showFolderSettings by remember { mutableStateOf(false) }
+    var showClipboard by remember { mutableStateOf(false) }
     var lastBackPress by remember { mutableLongStateOf(0L) }
     val rootPath = vm.rootPath
     val dual = false
@@ -362,6 +364,8 @@ fun ExplorerScreen(
                     onRefresh = { vm.refresh(ui.active) },
                     onPaste = { vm.paste(ui.active) },
                     onCancelClipboard = vm::clearClipboard,
+                    onAddToClipboard = { vm.addToClipboard(ui.active) },
+                    onShowClipboard = { showClipboard = true },
                     onSelectAll = { vm.selectAll(ui.active, visibleOfActive()) },
                     onClearSelection = { vm.clearSelection(ui.active) },
                     onCopyToOther = { vm.beginTransfer(move = false) },
@@ -474,6 +478,15 @@ fun ExplorerScreen(
                 }
                 }
             }
+        }
+    }
+
+    if (showClipboard) {
+        val clip = ui.clipboard
+        if (clip == null) {
+            showClipboard = false
+        } else {
+            ClipboardDialog(clip, onRemove = vm::removeFromClipboard, onClear = { vm.clearClipboard(); showClipboard = false }, onDismiss = { showClipboard = false })
         }
     }
 

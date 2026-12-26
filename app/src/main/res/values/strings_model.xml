@@ -18,6 +18,7 @@
     <string name="model_browse_jump">Jump to path</string>
     <string name="model_browse_hidden_files">Show hidden files</string>
     <string name="model_selection_copy">Copy</string>
+    <string name="model_selection_add_clip">Add to clipboard</string>
     <string name="model_selection_move">Move</string>
     <string name="model_selection_delete">Delete</string>
     <string name="model_selection_rename">Rename</string>
