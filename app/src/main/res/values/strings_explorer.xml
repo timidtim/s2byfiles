@@ -53,6 +53,17 @@
     <string name="explorer_task_renaming">Renaming</string>
     <string name="explorer_task_uploading">Uploading</string>
     <string name="explorer_opening">Opening %1$s</string>
+    <string name="task_progress">Progress</string>
+    <string name="task_files">Files</string>
+    <string name="task_left">Files left</string>
+    <string name="task_size">Copied</string>
+    <string name="task_speed">Speed</string>
+    <string name="task_elapsed">Elapsed</string>
+    <string name="task_remaining">Time left</string>
+    <string name="task_of">%1$d of %2$d</string>
+    <string name="task_of_size">%1$s of %2$s</string>
+    <string name="task_per_second">%1$s/s</string>
+    <string name="explorer_task_cancelled">%1$s cancelled</string>
     <string name="explorer_task_failed">Failed %1$d: %2$s</string>
     <string name="explorer_task_skipped">Skipped %1$d</string>
     <string name="explorer_task_error">%1$s failed: %2$s</string>

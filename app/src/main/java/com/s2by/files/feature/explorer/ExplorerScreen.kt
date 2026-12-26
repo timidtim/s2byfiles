@@ -677,7 +677,7 @@ fun ExplorerScreen(
         )
     }
 
-    ui.task?.let { TaskOverlay(it) }
+    ui.task?.let { TaskOverlay(it, onCancel = if (it.cancellable) vm::cancelTask else null) }
     ui.build?.let { com.s2by.files.feature.build.BuildDialog(it, onClose = vm::closeBuild) }
     if ((ui.task != null || ui.build?.finished == false) && ui.settings.behavior.keepScreenOnTasks) {
         val view = LocalView.current

@@ -1223,6 +1223,15 @@ class ExplorerViewModel(
         }
     }
 
+    private var taskJob: Job? = null
+    private var userCancelled = false
+
+    /** Stops the running copy, move or similar. Files already copied stay where they are. */
+    fun cancelTask() {
+        userCancelled = true
+        taskJob?.cancel()
+    }
+
     private fun runTask(
         title: String,
         work: suspend () -> Flow<OpProgress>,
@@ -1231,12 +1240,14 @@ class ExplorerViewModel(
         sound: UiSound? = null,
         onDone: (OpProgress.Finished) -> Unit,
     ) {
-        viewModelScope.launch {
-            _state.update { it.copy(task = TaskState(title = title, indeterminate = true)) }
+        val started = System.currentTimeMillis()
+        userCancelled = false
+        taskJob = viewModelScope.launch {
+            _state.update { it.copy(task = TaskState(title = title, indeterminate = true, startedAt = started, cancellable = true)) }
             try {
                 withContext(Dispatchers.IO) { work() }.collect { p ->
                     when (p) {
-                        is OpProgress.Running -> _state.update { it.copy(task = taskState(title, p)) }
+                        is OpProgress.Running -> _state.update { it.copy(task = taskState(title, p, started, cancellable = true)) }
                         is OpProgress.Finished -> {
                             _state.update { it.copy(task = null) }
                             if (sound == null) {
@@ -1256,6 +1267,10 @@ class ExplorerViewModel(
                     }
                 }
             } catch (e: CancellationException) {
+                if (userCancelled) {
+                    postMessage(tr(R.string.explorer_task_cancelled, title))
+                    refreshAll()
+                }
                 throw e
             } catch (e: Exception) {
                 if (!onError(e)) {

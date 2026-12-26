@@ -7,7 +7,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
@@ -174,19 +178,54 @@ object FileOperations {
         from: FileAccess,
         to: FileAccess,
         keepTime: Boolean,
-    ): Flow<OpProgress> = flow {
+    ): Flow<OpProgress> = channelFlow {
         val dest = to.file(destDir)
-        val totalBytes = items.sumOf { FsUtil.sizeOf(from.file(it.path), from) }
-        val totalFiles = items.size
+        val itemBytes = items.map { FsUtil.sizeOf(from.file(it.path), from) }
+        val itemFiles = items.map { FsUtil.countFiles(from.file(it.path), from) }
+        val totalBytes = itemBytes.sum()
+        val totalFiles = itemFiles.sum()
         var doneBytes = 0L
+        var doneFiles = 0
         var done = 0
         val failed = mutableListOf<String>()
         val skipped = mutableListOf<String>()
         val created = mutableListOf<String>()
 
-        for (item in items) {
+        val job = currentCoroutineContext().job
+        var current = ""
+        var lastSent = 0L
+        // Progress inside a single big file or folder: sent a few times a second, never blocking the copy.
+        val listener = object : TransferListener {
+            override fun onFile(name: String) {
+                current = name
+                report(force = true)
+            }
+
+            override fun onBytes(count: Long) {
+                doneBytes += count
+                report(force = false)
+            }
+
+            override fun onFileDone() {
+                doneFiles++
+            }
+
+            override fun checkCancelled() = job.ensureActive()
+
+            private fun report(force: Boolean) {
+                val now = System.nanoTime()
+                if (!force && now - lastSent < 100_000_000L) return
+                lastSent = now
+                trySend(OpProgress.Running(current, doneBytes, totalBytes, doneFiles, totalFiles))
+            }
+        }
+
+        for ((index, item) in items.withIndex()) {
             currentCoroutineContext().ensureActive()
-            emit(OpProgress.Running(item.name, doneBytes, totalBytes, done, totalFiles))
+            val startBytes = doneBytes
+            val startFiles = doneFiles
+            current = item.name
+            send(OpProgress.Running(item.name, doneBytes, totalBytes, doneFiles, totalFiles))
             val src = from.file(item.path)
 
             if (src.isDirectory && !from.isSymlink(src) && FsUtil.isSameOrDescendant(src, dest)) {
@@ -221,25 +260,40 @@ object FileOperations {
                 }
             }
 
-            val ok = runCatching { transferOne(src, target, move, merge, from, to, keepTime) }.getOrDefault(false)
+            val ok = runCatching { transferOne(src, target, move, merge, from, to, keepTime, listener) }.getOrDefault(false)
+            currentCoroutineContext().ensureActive()
             if (ok) {
                 done++
-                doneBytes += FsUtil.sizeOf(target, to)
                 created += target.absolutePath
             } else {
                 failed += item.name
             }
+            doneBytes = startBytes + itemBytes[index]
+            doneFiles = startFiles + itemFiles[index]
         }
-        emit(OpProgress.Finished(done, failed, skipped, created))
-    }.flowOn(Dispatchers.IO)
+        send(OpProgress.Finished(done, failed, skipped, created))
+    }.buffer(Channel.CONFLATED).flowOn(Dispatchers.IO)
 
-    private fun transferOne(src: File, target: File, move: Boolean, merge: Boolean, from: FileAccess, to: FileAccess, keepTime: Boolean): Boolean {
+    private fun transferOne(
+        src: File,
+        target: File,
+        move: Boolean,
+        merge: Boolean,
+        from: FileAccess,
+        to: FileAccess,
+        keepTime: Boolean,
+        listener: TransferListener,
+    ): Boolean {
         if (merge) {
-            val copied = FsUtil.copyTree(src, target, from, overwrite = true, to = to, keepTime = move || keepTime)
+            val copied = FsUtil.copyTree(src, target, from, overwrite = true, to = to, keepTime = move || keepTime, listener = listener)
             return if (move) copied && FsUtil.deleteRecursively(src, from) else copied
         }
         return com.s2by.files.core.util.PerfLog.time("fileop", "${if (move) "move" else "copy"} ${src.name}") {
-            if (move) FsUtil.move(src, target, from, to) else FsUtil.copyTree(src, target, from, overwrite = false, to = to, keepTime = keepTime)
+            if (move) {
+                FsUtil.move(src, target, from, to, listener)
+            } else {
+                FsUtil.copyTree(src, target, from, overwrite = false, to = to, keepTime = keepTime, listener = listener)
+            }
         }
     }
 

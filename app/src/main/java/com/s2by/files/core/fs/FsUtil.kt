@@ -6,6 +6,14 @@ import com.s2by.files.core.i18n.tr
 import java.io.File
 import java.io.IOException
 
+/** Told about a copy as it happens, and asked whether to carry on. Used for byte-level progress and cancelling. */
+interface TransferListener {
+    fun onFile(name: String)
+    fun onBytes(count: Long)
+    fun onFileDone()
+    fun checkCancelled()
+}
+
 object FsUtil {
     fun isSymlink(file: File): Boolean = nioIsSymlink(file) ?: canonicalIsSymlink(file)
 
@@ -105,13 +113,15 @@ object FsUtil {
         overwrite: Boolean = false,
         to: FileAccess = from,
         keepTime: Boolean = true,
+        listener: TransferListener? = null,
     ): Boolean {
         if (src.isDirectory) {
             if (!dst.isDirectory && !dst.mkdirs()) return false
             val children = src.listFiles() ?: return false
             var ok = true
             for (child in children) {
-                if (!copyTree(child, to.child(dst, child.name), from, overwrite, to, keepTime)) ok = false
+                listener?.checkCancelled()
+                if (!copyTree(child, to.child(dst, child.name), from, overwrite, to, keepTime, listener)) ok = false
             }
             if (keepTime) dst.setLastModified(src.lastModified())
             return ok
@@ -120,18 +130,44 @@ object FsUtil {
             if (!overwrite || dst.isDirectory) return false
         }
         dst.parentFile?.let { if (!it.isDirectory) it.mkdirs() }
-        from.openInput(src).use { input ->
-            to.openOutput(dst).use { output -> input.copyTo(output, 64 * 1024) }
+        listener?.onFile(src.name)
+        try {
+            from.openInput(src).use { input ->
+                to.openOutput(dst).use { output ->
+                    if (listener == null) {
+                        input.copyTo(output, 64 * 1024)
+                    } else {
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            listener.checkCancelled()
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            output.write(buffer, 0, n)
+                            listener.onBytes(n.toLong())
+                        }
+                    }
+                }
+            }
+        } catch (e: java.util.concurrent.CancellationException) {
+            runCatching { dst.delete() }
+            throw e
         }
         if (keepTime) dst.setLastModified(src.lastModified())
+        listener?.onFileDone()
         return true
     }
 
-    fun move(src: File, dst: File, from: FileAccess = LocalFileAccess, to: FileAccess = from): Boolean {
+    fun move(src: File, dst: File, from: FileAccess = LocalFileAccess, to: FileAccess = from, listener: TransferListener? = null): Boolean {
         if (from.sameProcessAs(to) && src.renameTo(dst)) return true
-        val copied = runCatching { copyTree(src, dst, from, overwrite = false, to = to) }.getOrDefault(false)
+        val copied = runCatching { copyTree(src, dst, from, overwrite = false, to = to, listener = listener) }.getOrDefault(false)
         if (!copied) return false
         return deleteRecursively(src, from)
+    }
+
+    /** How many files (not folders) are in this item, counting the item itself if it is a file. */
+    fun countFiles(file: File, access: FileAccess = LocalFileAccess): Int {
+        if (access.isSymlink(file) || !file.isDirectory) return if (file.exists()) 1 else 0
+        return file.listFiles()?.sumOf { countFiles(it, access) } ?: 0
     }
 
     fun sizeOf(file: File, access: FileAccess = LocalFileAccess): Long {

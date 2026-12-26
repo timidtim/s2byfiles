@@ -106,9 +106,16 @@ data class TaskState(
     val detail: String = "",
     val fraction: Float = 0f,
     val indeterminate: Boolean = false,
+    val doneBytes: Long = 0,
+    val totalBytes: Long = 0,
+    val doneFiles: Int = 0,
+    val totalFiles: Int = 0,
+    /** When the task began, in milliseconds. Zero means the details (speed, times) are not shown. */
+    val startedAt: Long = 0,
+    val cancellable: Boolean = false,
 )
 
-fun taskState(title: String, p: OpProgress.Running): TaskState {
+fun taskState(title: String, p: OpProgress.Running, startedAt: Long = 0, cancellable: Boolean = false): TaskState {
     val fraction = when {
         p.totalBytes > 0 -> (p.doneBytes.toDouble() / p.totalBytes).toFloat()
         p.totalFiles > 0 -> p.doneFiles.toFloat() / p.totalFiles
@@ -119,6 +126,12 @@ fun taskState(title: String, p: OpProgress.Running): TaskState {
         detail = p.currentName,
         fraction = fraction.coerceIn(0f, 1f),
         indeterminate = p.totalBytes <= 0 && p.totalFiles <= 0,
+        doneBytes = p.doneBytes,
+        totalBytes = p.totalBytes,
+        doneFiles = p.doneFiles,
+        totalFiles = p.totalFiles,
+        startedAt = startedAt,
+        cancellable = cancellable,
     )
 }
 
