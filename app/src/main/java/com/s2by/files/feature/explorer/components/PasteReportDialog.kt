@@ -1,8 +1,10 @@
 package com.s2by.files.feature.explorer.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,24 +15,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.s2by.files.R
+import com.s2by.files.feature.explorer.PasteLine
 import com.s2by.files.feature.explorer.PasteReport
 import com.s2by.files.ui.asPath
 import com.s2by.files.ui.isolated
 
 /** What a paste did: every item, the folder it came from, and where it went. */
 @Composable
-fun PasteReportDialog(report: PasteReport, onUndo: () -> Unit, onDismiss: () -> Unit) {
+fun PasteReportDialog(report: PasteReport, onUndo: (List<PasteLine>) -> Unit, onDismiss: () -> Unit) {
     val problems = report.failed.isNotEmpty()
     val copied = report.lines.count { !it.moved }
     val moved = report.lines.count { it.moved }
     val groups = report.lines.groupBy { it.fromDir }
-    val undoButton: (@Composable () -> Unit)? = if (report.undo != null) {
-        ({ TextButton(onClick = onUndo) { Text(stringResource(R.string.explorer_undo)) } })
+    val undoButton: (@Composable () -> Unit)? = if (report.lines.any { it.created != null && !it.undone }) {
+        ({ TextButton(onClick = { onUndo(report.lines) }) { Text(stringResource(R.string.explorer_undo_all)) } })
     } else {
         null
     }
@@ -63,14 +68,27 @@ fun PasteReportDialog(report: PasteReport, onUndo: () -> Unit, onDismiss: () -> 
                         }
                         lines.forEach { line ->
                             item {
-                                Row(Modifier.fillMaxWidth()) {
-                                    Text(isolated(line.name), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        stringResource(if (line.moved) R.string.explorer_clip_cut_tag else R.string.explorer_clip_copy_tag),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 8.dp),
+                                        isolated(line.name),
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textDecoration = if (line.undone) TextDecoration.LineThrough else null,
                                     )
+                                    when {
+                                        line.undone -> Text(
+                                            stringResource(R.string.explorer_paste_undone),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(start = 8.dp),
+                                        )
+                                        line.created != null -> TextButton(
+                                            onClick = { onUndo(listOf(line)) },
+                                            contentPadding = PaddingValues(horizontal = 10.dp),
+                                            modifier = Modifier.height(36.dp),
+                                        ) { Text(stringResource(R.string.explorer_undo)) }
+                                    }
                                 }
                             }
                         }

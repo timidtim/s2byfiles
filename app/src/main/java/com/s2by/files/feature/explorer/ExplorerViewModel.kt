@@ -539,6 +539,51 @@ class ExplorerViewModel(
 
     fun dismissPasteReport() = _state.update { it.copy(pasteReport = null) }
 
+    /** Undoes pasted items: moved ones go back where they came from, copies are deleted. */
+    fun undoPaste(lines: List<PasteLine>) {
+        val report = _state.value.pasteReport ?: return
+        val targets = lines.filter { it.created != null && !it.undone }
+        if (targets.isEmpty()) return
+        runTask(tr(R.string.explorer_undo), {
+            flow<OpProgress> {
+                val here = access(report.destination, write = true, viaRoot = report.toViaRoot)
+                var ok = 0
+                val failed = mutableListOf<String>()
+                val back = mutableListOf<String>()
+                for ((dir, group) in targets.filter { it.moved }.groupBy { it.fromDir }) {
+                    val to = access(dir, write = true, viaRoot = report.fromViaRoot)
+                    FileOperations.move(group.map { FileOperations.itemOf(here.file(it.created!!), here) }, dir, Conflict.KEEP_BOTH, here, to).collect { p ->
+                        if (p is OpProgress.Finished) {
+                            ok += p.okCount
+                            failed += p.failed
+                            back += p.created
+                        } else {
+                            emit(p)
+                        }
+                    }
+                }
+                val copies = targets.filterNot { it.moved }
+                if (copies.isNotEmpty()) {
+                    FileOperations.delete(copies.map { FileOperations.itemOf(here.file(it.created!!), here) }, here).collect { p ->
+                        if (p is OpProgress.Finished) {
+                            ok += p.okCount
+                            failed += p.failed
+                        } else {
+                            emit(p)
+                        }
+                    }
+                }
+                emit(OpProgress.Finished(ok, failed, created = back))
+            }.flowOn(Dispatchers.IO)
+        }, sound = UiSound.LAND) { done ->
+            val undone = targets.filter { t -> done.failed.none { f -> f.contains(t.name) } }.mapTo(HashSet()) { it.created }
+            _state.update { s ->
+                s.copy(pasteReport = s.pasteReport?.let { r -> r.copy(lines = r.lines.map { if (it.created in undone) it.copy(undone = true) else it }) })
+            }
+            refreshAll()
+        }
+    }
+
     /** Pastes the whole basket, or only the given paths from it, into the folder of [pane]. */
     fun paste(pane: Pane, only: List<String>? = null) {
         val clip = _state.value.clipboard ?: return
@@ -573,6 +618,7 @@ class ExplorerViewModel(
         val noneCut = queued.none { clip.isCut(it) }
         val title = tr(if (allCut) R.string.explorer_task_moving else if (noneCut) R.string.explorer_task_copying else R.string.explorer_task_pasting)
         val remote = RemoteUri.isRemote(dst.path) || queued.any { RemoteUri.isRemote(it.path) }
+        val madeAt = HashMap<String, String>()
         runTask(title, {
             flow<OpProgress> {
                 var ok = 0
@@ -601,6 +647,8 @@ class ExplorerViewModel(
                                 emit(p.copy(doneBytes = baseBytes + p.doneBytes, totalBytes = baseBytes + p.totalBytes, doneFiles = baseFiles + p.doneFiles, totalFiles = baseFiles + p.totalFiles))
                             }
                             is OpProgress.Finished -> {
+                                val okItems = group.filter { it.name !in p.skipped && p.failed.none { f -> f.contains(it.name) } }
+                                if (!remote && okItems.size == p.created.size) okItems.zip(p.created).forEach { (item, at) -> madeAt[item.path] = at }
                                 ok += p.okCount
                                 failed += p.failed
                                 skipped += p.skipped
@@ -616,22 +664,17 @@ class ExplorerViewModel(
         }, sound = UiSound.LAND) { done ->
             val pasted = queued.filter { it.name !in done.skipped && done.failed.none { f -> f.contains(it.name) } }
             val finished = queued.filter { item -> done.failed.none { f -> f.contains(item.name) } }.mapTo(HashSet()) { it.path }
-            val oneSource = batches.size == 1 && batches.keys.first().second
-            val undo = if (oneSource && done.created.isNotEmpty()) {
-                MoveUndo("", done.created, batches.keys.first().first, (_state.value.undo?.seq ?: 0) + 1, UndoKind.MOVE)
-            } else {
-                null
-            }
             _state.update { s ->
                 val left = s.clipboard?.let { c -> c.items.filter { it.path !in finished } }.orEmpty()
                 s.copy(
                     clipboard = s.clipboard?.takeIf { left.isNotEmpty() }?.let { c -> c.copy(items = left, cut = c.cut.filterTo(HashSet()) { p -> left.any { it.path == p } }) },
                     pasteReport = PasteReport(
                         destination = dst.path,
-                        lines = pasted.map { PasteLine(it.name, it.parentPath ?: "/", clip.isCut(it)) },
+                        lines = pasted.map { PasteLine(it.name, it.parentPath ?: "/", clip.isCut(it), madeAt[it.path]) },
                         failed = done.failed,
                         skipped = done.skipped,
-                        undo = undo,
+                        fromViaRoot = clip.viaRoot,
+                        toViaRoot = dst.viaRoot,
                     ),
                 )
             }

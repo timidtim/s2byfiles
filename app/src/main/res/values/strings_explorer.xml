@@ -129,6 +129,8 @@
     <string name="explorer_paste_same_folder">Already in this folder</string>
     <string name="explorer_task_pasting">Pasting</string>
     <string name="explorer_paste_done">Done</string>
+    <string name="explorer_undo_all">Undo all</string>
+    <string name="explorer_paste_undone">Undone</string>
     <string name="explorer_paste_problems">Finished with problems</string>
     <string name="explorer_paste_to">To %1$s</string>
     <string name="explorer_paste_from">From %1$s</string>

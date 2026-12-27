@@ -504,7 +504,7 @@ fun ExplorerScreen(
     ui.pasteReport?.let { report ->
         PasteReportDialog(
             report,
-            onUndo = { report.undo?.let(vm::undoMove); vm.dismissPasteReport() },
+            onUndo = vm::undoPaste,
             onDismiss = vm::dismissPasteReport,
         )
     }

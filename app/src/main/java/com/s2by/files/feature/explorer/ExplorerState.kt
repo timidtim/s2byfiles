@@ -75,14 +75,16 @@ data class ClipboardState(
     val move: Boolean get() = items.isNotEmpty() && items.all { it.path in cut }
 }
 
-data class PasteLine(val name: String, val fromDir: String, val moved: Boolean)
+/** [created] is where the pasted item ended up, kept so it can be undone; null when that is not known. */
+data class PasteLine(val name: String, val fromDir: String, val moved: Boolean, val created: String? = null, val undone: Boolean = false)
 
 data class PasteReport(
     val destination: String,
     val lines: List<PasteLine>,
     val failed: List<String>,
     val skipped: List<String>,
-    val undo: MoveUndo? = null,
+    val fromViaRoot: Boolean = false,
+    val toViaRoot: Boolean = false,
 )
 
 enum class PasswordPurpose { EXTRACT, DECRYPT }
