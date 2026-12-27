@@ -65,11 +65,24 @@ data class PaneState(
     val hasSelection: Boolean get() = selected.isNotEmpty()
 }
 
+/** The basket: items from any number of folders, each remembering whether it was copied or cut. */
 data class ClipboardState(
     val items: List<FileItem>,
-    val move: Boolean,
-    val sourceDir: String = items.firstOrNull()?.parentPath ?: "/",
+    val cut: Set<String> = emptySet(),
     val viaRoot: Boolean = false,
+) {
+    fun isCut(item: FileItem) = item.path in cut
+    val move: Boolean get() = items.isNotEmpty() && items.all { it.path in cut }
+}
+
+data class PasteLine(val name: String, val fromDir: String, val moved: Boolean)
+
+data class PasteReport(
+    val destination: String,
+    val lines: List<PasteLine>,
+    val failed: List<String>,
+    val skipped: List<String>,
+    val undo: MoveUndo? = null,
 )
 
 enum class PasswordPurpose { EXTRACT, DECRYPT }
@@ -83,6 +96,7 @@ data class TransferPrompt(
     val conflicts: List<String>,
     val pastePane: Pane? = null,
     val drop: DropRequest? = null,
+    val pasteOnly: List<String>? = null,
 )
 
 data class DropRequest(val pane: Pane, val items: List<FileItem>, val destination: String)
@@ -141,6 +155,7 @@ data class ExplorerUiState(
     val active: Pane = Pane.LEFT,
     val settings: StrataSettings = StrataSettings(),
     val clipboard: ClipboardState? = null,
+    val pasteReport: PasteReport? = null,
     val task: TaskState? = null,
     val build: com.s2by.files.core.build.BuildRun? = null,
     val query: String = "",

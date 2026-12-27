@@ -99,6 +99,7 @@ import com.s2by.files.feature.explorer.components.CreateLinkDialog
 import com.s2by.files.feature.explorer.components.DeleteDialog
 import com.s2by.files.feature.explorer.components.EncryptDialog
 import com.s2by.files.feature.explorer.components.ClipboardDialog
+import com.s2by.files.feature.explorer.components.PasteReportDialog
 import com.s2by.files.feature.explorer.components.ExplorerBottomBar
 import com.s2by.files.feature.explorer.components.InputDialog
 import com.s2by.files.feature.explorer.components.InputSelection
@@ -367,10 +368,8 @@ fun ExplorerScreen(
                     onNewFolder = { dialog = Dialog.NewFolder(ui.active) },
                     onNewFile = { dialog = Dialog.NewFile(ui.active) },
                     onRefresh = { vm.refresh(ui.active) },
-                    onPaste = { vm.paste(ui.active) },
+                    onPaste = { showClipboard = true },
                     onCancelClipboard = vm::clearClipboard,
-                    onAddToClipboard = { vm.addToClipboard(ui.active) },
-                    onShowClipboard = { showClipboard = true },
                     onSelectAll = { vm.selectAll(ui.active, visibleOfActive()) },
                     onClearSelection = { vm.clearSelection(ui.active) },
                     onCopyToOther = { vm.beginTransfer(move = false) },
@@ -491,8 +490,23 @@ fun ExplorerScreen(
         if (clip == null) {
             showClipboard = false
         } else {
-            ClipboardDialog(clip, onRemove = vm::removeFromClipboard, onClear = { vm.clearClipboard(); showClipboard = false }, onDismiss = { showClipboard = false })
+            ClipboardDialog(
+                clip,
+                destination = ui.activePane.path,
+                onPasteItem = { item -> showClipboard = false; vm.paste(ui.active, listOf(item.path)) },
+                onPasteAll = { showClipboard = false; vm.paste(ui.active) },
+                onRemove = vm::removeFromClipboard,
+                onDismiss = { showClipboard = false },
+            )
         }
+    }
+
+    ui.pasteReport?.let { report ->
+        PasteReportDialog(
+            report,
+            onUndo = { report.undo?.let(vm::undoMove); vm.dismissPasteReport() },
+            onDismiss = vm::dismissPasteReport,
+        )
     }
 
     if (showFolderSettings) {

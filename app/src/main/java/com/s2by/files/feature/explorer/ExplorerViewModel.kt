@@ -506,83 +506,136 @@ class ExplorerViewModel(
         }
     }
 
+    /** Copy and Cut always add to the basket, so items from several folders can be collected before pasting. */
     fun copySelectionToClipboard(pane: Pane, move: Boolean) {
         val items = selectedItems(pane)
         if (items.isEmpty()) return
         val ps = _state.value.pane(pane)
-        _state.update { it.copy(clipboard = ClipboardState(items, move, sourceDir = ps.path, viaRoot = ps.viaRoot)) }
+        val old = _state.value.clipboard
+        val remoteNow = RemoteUri.isRemote(ps.path)
+        val compatible = old != null && !remoteNow && old.viaRoot == ps.viaRoot && old.items.none { RemoteUri.isRemote(it.path) }
+        val base = if (compatible) old!! else ClipboardState(emptyList(), emptySet(), ps.viaRoot)
+        val known = base.items.mapTo(HashSet()) { it.path }
+        val paths = items.mapTo(HashSet()) { it.path }
+        val merged = base.items + items.filter { it.path !in known }
+        val cut = base.cut - paths + (if (move) paths else emptySet())
+        _state.update { it.copy(clipboard = ClipboardState(merged, cut, ps.viaRoot)) }
         UiSounds.play(UiSound.POP)
         clearSelection(pane)
-        postMessage(trPlural(if (move) R.plurals.explorer_clip_cut else R.plurals.explorer_clip_copied, items.size, items.size))
+        when {
+            old != null && !compatible -> postMessage(tr(R.string.explorer_clip_replaced))
+            merged.size == items.size -> postMessage(trPlural(if (move) R.plurals.explorer_clip_cut else R.plurals.explorer_clip_copied, items.size, items.size))
+            else -> postMessage(trPlural(R.plurals.explorer_clip_added, items.size, items.size, merged.size))
+        }
     }
 
     fun clearClipboard() = _state.update { it.copy(clipboard = null) }
 
-    /** Adds the selection to what is already on the clipboard, which may come from other folders. */
-    fun addToClipboard(pane: Pane) {
-        val items = selectedItems(pane)
-        if (items.isEmpty()) return
-        val clip = _state.value.clipboard ?: return copySelectionToClipboard(pane, move = false)
-        val ps = _state.value.pane(pane)
-        if (RemoteUri.isRemote(clip.sourceDir) || RemoteUri.isRemote(ps.path) || clip.viaRoot != ps.viaRoot) {
-            postMessage(tr(R.string.explorer_clip_mixed))
-            return
-        }
-        val known = clip.items.mapTo(HashSet()) { it.path }
-        val merged = clip.items + items.filter { it.path !in known }
-        _state.update { it.copy(clipboard = clip.copy(items = merged)) }
-        UiSounds.play(UiSound.POP)
-        clearSelection(pane)
-        postMessage(trPlural(R.plurals.explorer_clip_added, items.size, items.size, merged.size))
-    }
-
     fun removeFromClipboard(path: String) = _state.update { s ->
         val clip = s.clipboard ?: return@update s
         val left = clip.items.filter { it.path != path }
-        s.copy(clipboard = if (left.isEmpty()) null else clip.copy(items = left))
+        s.copy(clipboard = if (left.isEmpty()) null else clip.copy(items = left, cut = clip.cut - path))
     }
 
-    fun paste(pane: Pane) {
+    fun dismissPasteReport() = _state.update { it.copy(pasteReport = null) }
+
+    /** Pastes the whole basket, or only the given paths from it, into the folder of [pane]. */
+    fun paste(pane: Pane, only: List<String>? = null) {
         val clip = _state.value.clipboard ?: return
+        val items = if (only == null) clip.items else clip.items.filter { it.path in only }
+        if (items.isEmpty()) return
         val dst = _state.value.pane(pane)
         val policy = conflictPolicy()
-        if (policy != null || dst.path == clip.sourceDir) return pasteWith(pane, policy ?: Conflict.KEEP_BOTH)
+        val elsewhere = items.filter { it.parentPath != dst.path }
+        if (policy != null || elsewhere.isEmpty()) return pasteWith(pane, policy ?: Conflict.KEEP_BOTH, only)
         viewModelScope.launch {
-            val conflicts = conflictsIn(dst, clip.items.map { it.name })
+            val conflicts = conflictsIn(dst, elsewhere.map { it.name })
             if (conflicts.isEmpty()) {
-                pasteWith(pane, Conflict.KEEP_BOTH)
+                pasteWith(pane, Conflict.KEEP_BOTH, only)
             } else {
                 UiSounds.play(UiSound.ATTENTION)
-                _state.update { it.copy(transferPrompt = TransferPrompt(clip.move, clip.items.size, dst.path, conflicts, pastePane = pane)) }
+                _state.update {
+                    it.copy(transferPrompt = TransferPrompt(items.all { i -> clip.isCut(i) }, items.size, dst.path, conflicts, pastePane = pane, pasteOnly = only))
+                }
             }
         }
     }
 
-    private fun pasteWith(pane: Pane, conflict: Conflict) {
+    private fun pasteWith(pane: Pane, conflict: Conflict, only: List<String>?) {
         val clip = _state.value.clipboard ?: return
+        val items = if (only == null) clip.items else clip.items.filter { it.path in only }
         val dst = _state.value.pane(pane)
-        val title = tr(if (clip.move) R.string.explorer_task_moving else R.string.explorer_task_copying)
-        if (RemoteUri.isRemote(clip.sourceDir) || RemoteUri.isRemote(dst.path)) {
-            runTask(title, {
-                RemoteTransfers.transfer(clip.items, Place.of(dst.path), clip.move, conflict, sessions, transferTemp())
-            }, sound = UiSound.LAND) { done ->
-                _state.update { it.copy(clipboard = null) }
-                refreshAllRevealing(dst.path, done.created)
-            }
-            return
-        }
+        // One run per source folder and mode; cutting into the folder an item already lives in does nothing.
+        val batches = items.groupBy { (it.parentPath ?: "/") to clip.isCut(it) }.filterNot { (key, _) -> key.second && key.first == dst.path }
+        if (batches.isEmpty()) return postMessage(tr(R.string.explorer_paste_same_folder))
+        val queued = batches.values.flatten()
+        val allCut = queued.all { clip.isCut(it) }
+        val noneCut = queued.none { clip.isCut(it) }
+        val title = tr(if (allCut) R.string.explorer_task_moving else if (noneCut) R.string.explorer_task_copying else R.string.explorer_task_pasting)
+        val remote = RemoteUri.isRemote(dst.path) || queued.any { RemoteUri.isRemote(it.path) }
         runTask(title, {
-            val from = access(clip.sourceDir, write = clip.move, viaRoot = clip.viaRoot)
-            val to = access(dst.path, write = true, viaRoot = dst.viaRoot)
-            if (clip.move) {
-                FileOperations.move(clip.items, dst.path, conflict, from = from, to = to)
-            } else {
-                FileOperations.copy(clip.items, dst.path, conflict, from = from, to = to, keepTime = keepTime)
-            }
+            flow<OpProgress> {
+                var ok = 0
+                val failed = mutableListOf<String>()
+                val skipped = mutableListOf<String>()
+                val created = mutableListOf<String>()
+                var baseFiles = 0
+                var baseBytes = 0L
+                for ((key, group) in batches) {
+                    val (dir, cut) = key
+                    val policy = if (dir == dst.path) Conflict.KEEP_BOTH else conflict
+                    val stream = if (remote) {
+                        RemoteTransfers.transfer(group, Place.of(dst.path), cut, policy, sessions, transferTemp())
+                    } else {
+                        val from = access(dir, write = cut, viaRoot = clip.viaRoot)
+                        val to = access(dst.path, write = true, viaRoot = dst.viaRoot)
+                        if (cut) FileOperations.move(group, dst.path, policy, from = from, to = to) else FileOperations.copy(group, dst.path, policy, from = from, to = to, keepTime = keepTime)
+                    }
+                    var files = 0
+                    var bytes = 0L
+                    stream.collect { p ->
+                        when (p) {
+                            is OpProgress.Running -> {
+                                files = p.totalFiles
+                                bytes = p.totalBytes
+                                emit(p.copy(doneBytes = baseBytes + p.doneBytes, totalBytes = baseBytes + p.totalBytes, doneFiles = baseFiles + p.doneFiles, totalFiles = baseFiles + p.totalFiles))
+                            }
+                            is OpProgress.Finished -> {
+                                ok += p.okCount
+                                failed += p.failed
+                                skipped += p.skipped
+                                created += p.created
+                            }
+                        }
+                    }
+                    baseFiles += files
+                    baseBytes += bytes
+                }
+                emit(OpProgress.Finished(ok, failed, skipped, created))
+            }.flowOn(Dispatchers.IO)
         }, sound = UiSound.LAND) { done ->
-            _state.update { it.copy(clipboard = null) }
+            val pasted = queued.filter { it.name !in done.skipped && done.failed.none { f -> f.contains(it.name) } }
+            val finished = queued.filter { item -> done.failed.none { f -> f.contains(item.name) } }.mapTo(HashSet()) { it.path }
+            val oneSource = batches.size == 1 && batches.keys.first().second
+            val undo = if (oneSource && done.created.isNotEmpty()) {
+                MoveUndo("", done.created, batches.keys.first().first, (_state.value.undo?.seq ?: 0) + 1, UndoKind.MOVE)
+            } else {
+                null
+            }
+            _state.update { s ->
+                val left = s.clipboard?.let { c -> c.items.filter { it.path !in finished } }.orEmpty()
+                s.copy(
+                    clipboard = s.clipboard?.takeIf { left.isNotEmpty() }?.let { c -> c.copy(items = left, cut = c.cut.filterTo(HashSet()) { p -> left.any { it.path == p } }) },
+                    pasteReport = PasteReport(
+                        destination = dst.path,
+                        lines = pasted.map { PasteLine(it.name, it.parentPath ?: "/", clip.isCut(it)) },
+                        failed = done.failed,
+                        skipped = done.skipped,
+                        undo = undo,
+                    ),
+                )
+            }
             refreshAllRevealing(dst.path, done.created)
-            if (clip.move && clip.items.all { it.parentPath == clip.sourceDir }) offerMoveUndo(done.created, clip.sourceDir, dst.path)
         }
     }
 
@@ -610,7 +663,7 @@ class ExplorerViewModel(
         _state.update { it.copy(transferPrompt = null) }
         prompt.drop?.let { return moveDropped(it.pane, it.items, it.destination, conflict) }
         val pane = prompt.pastePane
-        if (pane != null) pasteWith(pane, conflict) else transferToOther(prompt.move, conflict)
+        if (pane != null) pasteWith(pane, conflict, prompt.pasteOnly) else transferToOther(prompt.move, conflict)
     }
 
     fun dropInto(fromPane: Pane, items: List<FileItem>, destination: String) {
@@ -848,7 +901,7 @@ class ExplorerViewModel(
     fun savePluginResult(item: FileItem, result: File, name: String?, replace: Boolean, onFinally: () -> Unit) {
         val dir = item.parentPath ?: return onFinally()
         runTask(tr(R.string.explorer_task_saving), {
-            flow {
+            flow<OpProgress> {
                 emit(OpProgress.Running(item.name, 0, 1, 0, 1))
                 val access = access(dir, write = true, viaRoot = viaRootFor(dir))
                 val out = PluginFiles.save(result, access.file(item.path), name, replace, access)
@@ -1087,7 +1140,7 @@ class ExplorerViewModel(
         val uri = Uri.parse(copy.uri)
         val dir = File(rootPath, Environment.DIRECTORY_DOWNLOADS).path
         runTask(tr(R.string.explorer_task_saving), work = {
-            flow {
+            flow<OpProgress> {
                 val to = access(dir, write = true, viaRoot = false)
                 val target = FsUtil.uniqueSibling(to.child(to.file(dir), copy.name), false, to)
                 val total = IncomingFiles.size(app, uri)

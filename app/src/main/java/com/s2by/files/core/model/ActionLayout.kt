@@ -44,7 +44,6 @@ enum class SelectionAction(@StringRes val label: Int, val asks: Boolean = false)
     CHECKSUM(R.string.model_sheet_checksum),
     SPLIT(R.string.model_sheet_split),
     ENCRYPT(R.string.explorer_encrypt_more),
-    ADD_TO_CLIPBOARD(R.string.model_selection_add_clip),
     SELECT_ALL(R.string.model_browse_select_all),
     INVERT(R.string.model_selection_invert),
 }
@@ -128,7 +127,6 @@ val SelectionAction.hint: Int?
         SelectionAction.COMPRESS, SelectionAction.LINKS, SelectionAction.SHARE,
         SelectionAction.PROPERTIES, SelectionAction.VAULT -> R.string.model_hint_local_folders
         SelectionAction.RESTORE -> R.string.model_hint_in_vault
-        SelectionAction.ADD_TO_CLIPBOARD -> R.string.model_hint_after_copy
         SelectionAction.OPEN_WITH, SelectionAction.CHECKSUM -> R.string.model_hint_files
         SelectionAction.EXTRACT -> R.string.model_hint_local_archives
         SelectionAction.SPLIT, SelectionAction.ENCRYPT -> R.string.model_hint_local_files
@@ -140,7 +138,7 @@ val SelectionAction.contextual: Boolean
     get() = when (this) {
         SelectionAction.MERGE, SelectionAction.COMPARE, SelectionAction.SMALI_TO_DEX,
         SelectionAction.JAR_TO_DEX, SelectionAction.RESTORE, SelectionAction.OPEN_WITH, SelectionAction.EXTRACT,
-        SelectionAction.CHECKSUM, SelectionAction.SPLIT, SelectionAction.ENCRYPT, SelectionAction.ADD_TO_CLIPBOARD -> true
+        SelectionAction.CHECKSUM, SelectionAction.SPLIT, SelectionAction.ENCRYPT -> true
         else -> false
     }
 
@@ -186,7 +184,6 @@ fun SelectionAction.available(c: SelectionContext): Boolean = when (this) {
     SelectionAction.VAULT -> !c.remote
     SelectionAction.RESTORE -> c.vault
     SelectionAction.OPEN_WITH, SelectionAction.CHECKSUM -> c.count == 1 && c.files == 1
-    SelectionAction.ADD_TO_CLIPBOARD -> c.clipboard && !c.remote
     SelectionAction.EXTRACT -> !c.remote && c.count == 1 && c.files == 1 && c.extractable
     SelectionAction.SPLIT -> !c.remote && c.count == 1 && c.files == 1 && c.plainFile
     SelectionAction.ENCRYPT -> !c.remote && c.count == 1 && c.files == 1 && c.plainFile && !c.encrypted
@@ -313,7 +310,7 @@ data class ActionLayout(
 
         val DEFAULT_SELECTION = Zoned(
             listOf(
-                listOf(SelectionAction.COPY, SelectionAction.MOVE, SelectionAction.DELETE, SelectionAction.RESTORE, SelectionAction.ADD_TO_CLIPBOARD),
+                listOf(SelectionAction.COPY, SelectionAction.MOVE, SelectionAction.DELETE, SelectionAction.RESTORE),
                 listOf(
                     SelectionAction.RENAME,
                     SelectionAction.COMPRESS, SelectionAction.MERGE, SelectionAction.COMPARE, SelectionAction.SMALI_TO_DEX,

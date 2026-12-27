@@ -1,5 +1,6 @@
 package com.s2by.files.feature.explorer.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,14 +22,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.s2by.files.R
+import com.s2by.files.core.model.FileItem
 import com.s2by.files.feature.explorer.ClipboardState
 import com.s2by.files.ui.Icon
 import com.s2by.files.ui.asPath
 import com.s2by.files.ui.isolated
+import java.io.File
 
-/** Lists what is on the clipboard so single items can be dropped from it before pasting. */
+/** The basket: tap an item to paste only it, drop single items, or paste everything. */
 @Composable
-fun ClipboardDialog(clip: ClipboardState, onRemove: (String) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {
+fun ClipboardDialog(
+    clip: ClipboardState,
+    destination: String,
+    onPasteItem: (FileItem) -> Unit,
+    onPasteAll: () -> Unit,
+    onRemove: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     com.s2by.files.ui.expressive.ExpressiveDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.explorer_clip_title, clip.items.size),
@@ -36,14 +46,16 @@ fun ClipboardDialog(clip: ClipboardState, onRemove: (String) -> Unit, onClear: (
         text = {
             Column {
                 Text(
-                    stringResource(if (clip.move) R.string.explorer_clip_will_move else R.string.explorer_clip_will_copy),
+                    stringResource(R.string.explorer_clip_into, File(destination).name.ifEmpty { destination }),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 LazyColumn(Modifier.heightIn(max = 360.dp).padding(top = 8.dp)) {
                     items(clip.items, key = { it.path }) { item ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
+                        Row(Modifier.fillMaxWidth().clickable { onPasteItem(item) }, verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                                 Text(isolated(item.name), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     item.parentPath ?: item.path,
@@ -53,6 +65,12 @@ fun ClipboardDialog(clip: ClipboardState, onRemove: (String) -> Unit, onClear: (
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            Text(
+                                stringResource(if (clip.isCut(item)) R.string.explorer_clip_cut_tag else R.string.explorer_clip_copy_tag),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            )
                             IconButton(onClick = { onRemove(item.path) }) {
                                 Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.common_remove))
                             }
@@ -61,7 +79,7 @@ fun ClipboardDialog(clip: ClipboardState, onRemove: (String) -> Unit, onClear: (
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_done)) } },
-        dismissButton = { TextButton(onClick = onClear) { Text(stringResource(R.string.explorer_clear_clipboard)) } },
+        confirmButton = { TextButton(onClick = onPasteAll) { Text(stringResource(R.string.explorer_clip_paste_all)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }

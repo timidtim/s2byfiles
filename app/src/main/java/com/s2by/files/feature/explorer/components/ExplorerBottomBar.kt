@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.East
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.West
-import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.LayersClear
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -127,8 +126,6 @@ class BottomBarActions(
     val onChecksum: () -> Unit = {},
     val onSplit: () -> Unit = {},
     val onEncrypt: () -> Unit = {},
-    val onAddToClipboard: () -> Unit = {},
-    val onShowClipboard: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -319,7 +316,6 @@ private fun BrowseActions(
                 }
             }
             val tools = buildList {
-                if (clipboardCount > 0) add(MenuEntry(stringResource(R.string.explorer_show_clipboard), Icons.Rounded.ContentPaste) { more = false; a.onShowClipboard() })
                 if (clipboardCount > 0) add(MenuEntry(stringResource(R.string.explorer_clear_clipboard), Icons.Rounded.LayersClear) { more = false; a.onCancelClipboard() })
                 add(MenuEntry(stringResource(R.string.explorer_customize_bar), Icons.Rounded.DashboardCustomize) { more = false; a.onCustomize(ToolbarTab.BROWSE) })
             }
@@ -370,7 +366,6 @@ private fun SelectionAction.run(a: BottomBarActions, dual: Boolean) = when (this
     SelectionAction.CHECKSUM -> a.onChecksum()
     SelectionAction.SPLIT -> a.onSplit()
     SelectionAction.ENCRYPT -> a.onEncrypt()
-    SelectionAction.ADD_TO_CLIPBOARD -> a.onAddToClipboard()
 }
 
 /** What the optional second row shows: actions that only apply to this particular selection, in the user's order. */
