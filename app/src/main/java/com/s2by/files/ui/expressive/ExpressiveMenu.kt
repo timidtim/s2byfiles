@@ -1,6 +1,17 @@
 package com.s2by.files.ui.expressive
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
@@ -54,7 +65,10 @@ fun ExpressiveMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<M
         val groupColor = if (glass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh
         val gate = remember { MenuGate() }
         CompositionLocalProvider(LocalMenuGate provides gate) {
-        Column(Modifier.menuPop(if (glass) gate else null).verticalScroll(rememberScrollState())) {
+        // Glass menus are laid out here instead of by Material's group and item surfaces: those paint their own container
+        // inside the pane, which showed up as an uneven frame around every group.
+        val width = if (glass) Modifier.widthIn(min = 112.dp, max = 280.dp).width(IntrinsicSize.Max) else Modifier
+        Column(Modifier.menuPop(if (glass) gate else null).then(width).verticalScroll(rememberScrollState())) {
             shown.forEachIndexed { gi, group ->
                 if (gi > 0) Spacer(Modifier.height(2.dp))
                 // One blur pane per group, shaped like the group, so the slab never spills outside the rounded corners.
@@ -64,7 +78,13 @@ fun ExpressiveMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<M
                     topStart = if (gi == 0) outer else inner, topEnd = if (gi == 0) outer else inner,
                     bottomStart = if (gi == shown.lastIndex) outer else inner, bottomEnd = if (gi == shown.lastIndex) outer else inner,
                 )
-                Box(if (glass) Modifier.glassPane(groupPane, GlassKind.MENUS, tint = tint) else Modifier) {
+                if (glass) {
+                    Column(Modifier.fillMaxWidth().glassPane(groupPane, GlassKind.MENUS, tint = tint).clip(groupPane).padding(vertical = 4.dp)) {
+                        group.forEach { entry -> GlassMenuItem(entry) }
+                    }
+                    return@forEachIndexed
+                }
+                Box {
                 DropdownMenuGroup(
                     shapes = MenuDefaults.groupShape(gi, shown.size),
                     containerColor = groupColor,
@@ -92,5 +112,28 @@ fun ExpressiveMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<M
         }
         }
     }
+    }
+}
+
+@Composable
+private fun GlassMenuItem(entry: MenuEntry) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = entry.enabled, onClick = entry.onClick)
+            .alpha(if (entry.enabled) 1f else 0.38f)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        entry.icon?.let { icon ->
+            Icon(icon, contentDescription = null, modifier = Modifier.size(MenuDefaults.LeadingIconSize), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(12.dp))
+        }
+        Column {
+            Text(entry.text, style = MaterialTheme.typography.bodyLarge, color = ink)
+            entry.supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
     }
 }
