@@ -176,7 +176,7 @@ fun ExpressiveHero(
             emptyFolder -> EmptyFolderArt(colors, bob, moving, size)
             art == Art.EMPTY_BIN -> {
                 Canvas(bob.fillMaxSize(0.86f)) {
-                    if (art == Art.EMPTY_BIN) drawBin(clock(), colors) else drawFolder(clock(), colors)
+                    drawBin(clock(), colors)
                 }
             }
             art != null -> {
@@ -284,24 +284,6 @@ private fun DrawScope.drawBin(time: Float, c: ToneColors) {
             box(.42f, .235f, .16f, .07f, .03f, c.accent)
             box(.45f, .255f, .10f, .03f, .015f, c.deep, 0.55f)
         }
-    }
-}
-
-/** Our own open folder: a sheet of paper rises while the front flap swings slightly. */
-private fun DrawScope.drawFolder(time: Float, c: ToneColors) {
-    val s = size.minDimension
-    val w = 0.5f - 0.5f * kotlin.math.cos(2f * PI.toFloat() * ((time * 10f) % 1f))
-    box(.16f, .30f, .68f, .5f, .06f, c.deep)
-    box(.16f, .24f, .28f, .12f, .04f, c.deep)
-    translate(0f, -.04f * s * w) {
-        box(.26f, .33f, .48f, .34f, .03f, Color.White, 0.9f)
-        box(.31f, .40f, .30f, .025f, .012f, c.deep, 0.35f)
-        box(.31f, .46f, .24f, .025f, .012f, c.deep, 0.35f)
-        box(.31f, .52f, .28f, .025f, .012f, c.deep, 0.35f)
-    }
-    rotate(-3f * w, Offset(.16f * s, .80f * s)) {
-        box(.16f, .42f, .68f, .38f, .06f, c.light)
-        box(.16f, .42f, .68f, .04f, .02f, Color.White, 0.28f)
     }
 }
 

@@ -56,8 +56,8 @@ internal class FolderFlies {
                 vx = range(-0.03f, 0.03f),
                 vy = -range(0.115f, 0.18f),
                 size = range(0.8f, 1.2f) * 1.7f,
-                x = range(-0.22f, 0.22f),
-                y = 0.06f,
+                x = range(-0.3f, 0.3f),
+                y = 0.12f,
                 angle = -HALF_PI,
                 phase = range(0f, 6.28f),
             )
@@ -116,8 +116,8 @@ internal class FolderFlies {
 
     private companion object {
         const val SPEED = 0.32f
-        const val SLIT = -0.17f
-        const val MOUTH = 0.3f
+        const val SLIT = -0.2f
+        const val MOUTH = 0.4f
         const val HALF_PI = 1.5708f
     }
 }

@@ -25,9 +25,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.delay
 
-private const val FOLDER_W = 0.69f
-private const val FOLDER_H = 0.57f
-private const val FOLDER_DROP = 0.06f
+private const val FOLDER_W = 0.94f
+private const val FOLDER_H = 0.78f
+private const val FOLDER_DROP = 0.1f
 private const val LID_SQUASH = 0.2f
 
 // Same proportions as the folder icons in the lists (FolderCanvas in FolderIcon.kt).
