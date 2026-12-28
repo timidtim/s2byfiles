@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import com.s2by.files.ui.Icon
@@ -161,8 +162,17 @@ fun ExpressiveHero(
         contentAlignment = Alignment.Center,
     ) {
         val filled = art == null
-        MorphingShape(shapes, clock, if (filled) colors.container else colors.backdrop, Modifier.fillMaxSize(if (filled) 1f else 0.92f))
-        Sparkles(clock, colors.accent, Modifier.fillMaxSize())
+        // The empty folder has no spinning shape: flies come out of it instead. The canvases are bigger than the picture so the
+        // flies can leave it, and one is drawn behind the folder (flies still inside) and one in front.
+        val flies = if (art == Art.EMPTY_FOLDER) remember { FolderFlies() } else null
+        val ink = MaterialTheme.colorScheme.onSurface
+        if (flies == null) {
+            MorphingShape(shapes, clock, if (filled) colors.container else colors.backdrop, Modifier.fillMaxSize(if (filled) 1f else 0.92f))
+            Sparkles(clock, colors.accent, Modifier.fillMaxSize())
+        } else {
+            LaunchedEffect(moving) { if (moving) flies.animate() }
+            Canvas(Modifier.requiredSize(size * 2f)) { flies.draw(this, behind = true, unit = this.size.minDimension / 2f * 0.86f, ink = ink) }
+        }
         val bob = Modifier.graphicsLayer {
             val wave = sin(clock() * 12f * PI.toFloat())
             translationY = wave * this.size.height * 0.025f
@@ -183,6 +193,7 @@ fun ExpressiveHero(
             picture != null -> Image(picture, contentDescription = null, modifier = bob.fillMaxSize(0.5f).clip(MaterialTheme.shapes.large))
             icon != null -> Icon(icon, contentDescription = null, modifier = bob.size(size * 0.42f), tint = colors.onContainer)
         }
+        if (flies != null) Canvas(Modifier.requiredSize(size * 2f)) { flies.draw(this, behind = false, unit = this.size.minDimension / 2f * 0.86f, ink = ink) }
     }
 }
 
