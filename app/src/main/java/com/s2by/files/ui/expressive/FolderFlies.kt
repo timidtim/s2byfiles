@@ -18,7 +18,7 @@ import kotlin.random.Random
  * measured from its centre, so the swarm does not care how big the picture is drawn.
  */
 internal class FolderFlies {
-    private class Fly(val life: Float, val vx: Float, val vy: Float, val size: Float, var x: Float, var y: Float, var angle: Float) {
+    private class Fly(val life: Float, val vx: Float, val vy: Float, val size: Float, var x: Float, var y: Float, var angle: Float, val phase: Float) {
         var age = 0f
         var out = false
     }
@@ -26,6 +26,9 @@ internal class FolderFlies {
     private val flies = ArrayList<Fly>()
     private val rng = Random(System.nanoTime())
     private var spawnIn = 0f
+
+    /** New flies only appear while this is on, i.e. while the lid is open. */
+    var spawning = false
 
     /** Bumped every frame; reading it while drawing is what makes the canvas redraw. */
     var tick by mutableLongStateOf(0L)
@@ -47,15 +50,16 @@ internal class FolderFlies {
 
     private fun update(dt: Float) {
         spawnIn -= dt
-        if (spawnIn <= 0f && flies.size < 6 && flies.count { !it.out } < 3) {
+        if (spawning && spawnIn <= 0f && flies.size < 6 && flies.count { !it.out } < 3) {
             flies += Fly(
                 life = range(3.5f, 5f),
                 vx = range(-0.03f, 0.03f),
                 vy = -range(0.115f, 0.18f),
                 size = range(0.8f, 1.2f) * 1.7f,
-                x = range(-0.2f, 0.28f),
-                y = -0.08f,
-                angle = range(0f, 6.28f),
+                x = range(-0.22f, 0.22f),
+                y = 0.06f,
+                angle = -HALF_PI,
+                phase = range(0f, 6.28f),
             )
             spawnIn = 0.7f * range(0.8f, 1.3f)
         }
@@ -63,10 +67,22 @@ internal class FolderFlies {
         while (it.hasNext()) {
             val f = it.next()
             f.age += dt
-            f.angle += range(-9f, 9f) * dt
-            f.x += cos(f.angle) * SPEED * dt + f.vx * dt * 0.3f
-            f.y += sin(f.angle) * SPEED * dt + f.vy * dt * 0.9f
-            if (f.y < SLIT - 0.03f) f.out = true
+            if (!f.out) {
+                // Still inside: only ever travel up through the mouth of the folder, never out of its sides or bottom.
+                f.angle = -HALF_PI + sin(f.age * 6f + f.phase) * 0.6f
+                f.x = (f.x + cos(f.angle) * SPEED * dt * 0.6f + f.vx * dt * 0.3f).coerceIn(-MOUTH, MOUTH)
+                f.y += sin(f.angle) * SPEED * dt + f.vy * dt * 0.9f
+                if (f.y < SLIT) f.out = true
+            } else {
+                f.angle += range(-9f, 9f) * dt
+                f.x += cos(f.angle) * SPEED * dt + f.vx * dt * 0.3f
+                f.y += sin(f.angle) * SPEED * dt + f.vy * dt * 0.9f
+                // Outside they stay above the folder and never dive back over its front.
+                if (f.y > SLIT) {
+                    f.y = SLIT
+                    f.angle = -HALF_PI + range(-0.8f, 0.8f)
+                }
+            }
             if (f.age >= f.life || f.y < -1.1f || f.x < -1.3f || f.x > 1.3f) it.remove()
         }
     }
@@ -100,6 +116,8 @@ internal class FolderFlies {
 
     private companion object {
         const val SPEED = 0.32f
-        const val SLIT = -0.2f
+        const val SLIT = -0.17f
+        const val MOUTH = 0.3f
+        const val HALF_PI = 1.5708f
     }
 }
