@@ -15,15 +15,15 @@ import kotlin.math.abs
 object IconSwap {
 
     val STEP_CHECK: String get() = tr(R.string.iconswap_step_check)
+    val STEP_NAME: String get() = tr(R.string.iconswap_step_name)
 
-    enum class Level { LIKELY, SHAKY, UNLIKELY, BLOCKED }
+    enum class Level { LIKELY, SHAKY, UNLIKELY }
 
     data class Factor(val text: String, val penalty: Int)
 
     data class Assessment(val percent: Int, val factors: List<Factor>, val blocked: Boolean) {
         val level: Level
             get() = when {
-                blocked -> Level.BLOCKED
                 percent >= 75 -> Level.LIKELY
                 percent >= 45 -> Level.SHAKY
                 else -> Level.UNLIKELY
@@ -53,9 +53,7 @@ object IconSwap {
         val factors = mutableListOf<Factor>()
         val names = ZipFile(apk).use { zip -> zip.entries().asSequence().map { it.name }.toList() }
 
-        if ("resources.arsc" !in names) {
-            return Assessment(0, listOf(Factor(tr(R.string.iconswap_f_no_table), 100)), blocked = true)
-        }
+        val noTable = "resources.arsc" !in names
 
         val packers = protection ?: ProtectionDetector.detect(names.asSequence())
         if (packers.isNotEmpty()) factors += Factor(tr(R.string.iconswap_f_packed, packers.joinToString(", ")), 45)
@@ -77,10 +75,18 @@ object IconSwap {
         }
 
         val percent = (BASE - factors.sumOf { it.penalty }).coerceIn(2, 95)
-        return Assessment(percent, factors.sortedByDescending { it.penalty }, blocked = false)
+        return Assessment(percent, factors.sortedByDescending { it.penalty }, blocked = noTable)
     }
 
-    fun verify(pm: PackageManager, original: ApkManifestInfo, originalIcon: Bitmap?, output: File, log: BuildListener) {
+    fun verify(
+        pm: PackageManager,
+        original: ApkManifestInfo,
+        originalIcon: Bitmap?,
+        changedIcon: Boolean,
+        newLabel: String?,
+        output: File,
+        log: BuildListener,
+    ) {
         log.step(STEP_CHECK)
         val info = runCatching { ApkManifestReader(pm).read(output.path) }.getOrNull()
             ?: throw IOException(tr(R.string.iconswap_check_unreadable))
@@ -92,9 +98,15 @@ object IconSwap {
         val signature = ApkSignatureInspector.inspect(output)
         if (!signature.verified) throw IOException(tr(R.string.iconswap_check_signature))
 
-        val fresh = loadIcon(pm, output.path) ?: throw IOException(tr(R.string.iconswap_check_no_icon))
-        if (originalIcon != null && similar(originalIcon, fresh)) throw IOException(tr(R.string.iconswap_check_same))
-        log.info("The new icon resolves and differs from the old one")
+        if (newLabel != null) {
+            if (info.label != newLabel) throw IOException(tr(R.string.iconswap_check_name))
+            log.info("The name reads \"${info.label}\"")
+        }
+        if (changedIcon) {
+            val fresh = loadIcon(pm, output.path) ?: throw IOException(tr(R.string.iconswap_check_no_icon))
+            if (originalIcon != null && similar(originalIcon, fresh)) throw IOException(tr(R.string.iconswap_check_same))
+            log.info("The new icon resolves and differs from the old one")
+        }
     }
 
     @Suppress("DEPRECATION")

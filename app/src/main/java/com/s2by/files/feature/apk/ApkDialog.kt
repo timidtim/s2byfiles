@@ -178,9 +178,9 @@ fun ApkDialog(
                 label = m.label,
                 icon = s.icon,
                 assessment = s.swap,
-                onConfirm = { uri ->
+                onConfirm = { uri, name ->
                     iconDialog = false
-                    vm.changeIconAndInstall(policy, uri)
+                    vm.changeIconAndInstall(policy, uri, name)
                 },
                 onDismiss = { iconDialog = false },
             )

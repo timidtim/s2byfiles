@@ -192,19 +192,20 @@ class ApkDialogViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun changeIconAndInstall(policy: InstallPolicy, iconUri: Uri) {
+    fun changeIconAndInstall(policy: InstallPolicy, iconUri: Uri?, newLabel: String?) {
         val s = _state.value
         val manifest = s.manifest ?: return
         if (busy) return
         val originalIcon = s.icon
-        val plan = listOf(
-            ApkCloner.STEP_READ,
-            ApkCloner.STEP_ICON,
-            ApkCloner.STEP_WRITE,
-            ApkSigning.STEP_SIGN,
-            ApkSigning.STEP_VERIFY,
-            IconSwap.STEP_CHECK,
-        )
+        val plan = buildList {
+            add(ApkCloner.STEP_READ)
+            if (iconUri != null) add(ApkCloner.STEP_ICON)
+            if (newLabel != null) add(IconSwap.STEP_NAME)
+            add(ApkCloner.STEP_WRITE)
+            add(ApkSigning.STEP_SIGN)
+            add(ApkSigning.STEP_VERIFY)
+            add(IconSwap.STEP_CHECK)
+        }
         viewModelScope.launch {
             _state.update { it.copy(install = InstallPhase.Cloning) }
             val app = getApplication<Application>()
@@ -216,14 +217,16 @@ class ApkDialogViewModel(app: Application) : AndroidViewModel(app) {
                 summary = { out: File -> tr(R.string.apk_clone_wrote, out.name) },
             ) { log ->
                 val unsigned = File(app.cacheDir, "clones").apply { mkdirs() }.let { File(it, "icon-${System.nanoTime()}.apk") }
-                val out = iconOutputFile(s)
+                val out = iconOutputFile(s, newLabel, iconUri != null)
                 try {
-                    val bytes = app.contentResolver.openInputStream(iconUri)?.use { it.readBytes() } ?: throw IOException(tr(R.string.apk_error_open_picture))
-                    val icon = CloneIconRenderer.render(CloneIconRenderer.decode(bytes))
-                    ApkCloner.changeIcon(File(s.path), unsigned, icon, log)
+                    val icon = iconUri?.let { uri ->
+                        val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException(tr(R.string.apk_error_open_picture))
+                        CloneIconRenderer.render(CloneIconRenderer.decode(bytes))
+                    }
+                    ApkCloner.restyle(File(s.path), unsigned, icon, newLabel, log)
                     ApkSigning.sign(unsigned, out, SigningKeys.default(app.filesDir), log = log)
                     try {
-                        IconSwap.verify(pm, manifest, originalIcon, out, log)
+                        IconSwap.verify(pm, manifest, originalIcon, iconUri != null, newLabel, out, log)
                     } catch (e: Throwable) {
                         out.delete()
                         throw e
@@ -268,12 +271,12 @@ class ApkDialogViewModel(app: Application) : AndroidViewModel(app) {
         return FsUtil.uniqueSibling(File(dir, "$base-clone.apk"), isDirectory = false)
     }
 
-    private fun iconOutputFile(s: ApkDialogState): File {
-        val base = (s.manifest?.label?.takeIf { it.isNotBlank() } ?: s.fileName.removeSuffix(".apk"))
+    private fun iconOutputFile(s: ApkDialogState, newLabel: String?, withIcon: Boolean): File {
+        val base = (newLabel?.takeIf { it.isNotBlank() } ?: s.manifest?.label?.takeIf { it.isNotBlank() } ?: s.fileName.removeSuffix(".apk"))
             .replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001F]"), "_").trim().ifEmpty { s.manifest?.packageName ?: "app" }
         val dir = File(s.path).parentFile?.takeIf { it.canWrite() }
             ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        return FsUtil.uniqueSibling(File(dir, "$base-icon.apk"), isDirectory = false)
+        return FsUtil.uniqueSibling(File(dir, "$base-${if (withIcon) "icon" else "renamed"}.apk"), isDirectory = false)
     }
 
     fun resetInstall() = _state.update { it.copy(install = InstallPhase.Idle) }

@@ -15,6 +15,7 @@ import java.io.IOException
 import java.util.zip.ZipEntry
 
 object ApkCloner {
+    private const val ID_LABEL = 0x01010001
     private const val ID_ICON = 0x01010002
     private const val ID_NAME = 0x01010003
     private const val ID_AUTHORITIES = 0x01010018
@@ -66,7 +67,7 @@ object ApkCloner {
             module.setPackageName(newPackage)
             val label = newLabel?.trim()?.takeIf { it.isNotEmpty() }
             label?.let {
-                manifest.setApplicationLabel(it)
+                setLabel(manifest, it)
                 log.info("Label \"$it\"")
             }
             val iconResource = icon?.let {
@@ -90,7 +91,7 @@ object ApkCloner {
         }
     }
 
-    fun changeIcon(input: File, output: File, icon: CloneIcon, log: BuildListener = BuildListener.NONE): String {
+    fun restyle(input: File, output: File, icon: CloneIcon?, newLabel: String?, log: BuildListener = BuildListener.NONE) {
         require(input.isFile) { tr(R.string.apk_error_not_a_file, input.name) }
         log.step(STEP_READ)
         ApkModule.loadApkFile(input).use { module ->
@@ -99,9 +100,16 @@ object ApkCloner {
             val pkg = manifest.packageName?.takeIf { it.isNotBlank() } ?: throw IOException(tr(R.string.apk_clone_no_package))
             log.info("$pkg · ${BuildRun.size(input.length())}")
 
-            log.step(STEP_ICON)
-            val resource = replaceIcon(module, manifest, icon)
-            log.info("@$resource · legacy PNGs and an adaptive icon")
+            icon?.let {
+                log.step(STEP_ICON)
+                val resource = replaceIcon(module, manifest, it)
+                log.info("@$resource · legacy PNGs and an adaptive icon")
+            }
+            newLabel?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                log.step(IconSwap.STEP_NAME)
+                val launchers = setLabel(manifest, it)
+                log.info("\"$it\" · " + BuildRun.count(launchers, "launcher entry", "launcher entries") + " renamed too")
+            }
 
             manifest.refreshFull()
             if (module.hasTableBlock()) module.tableBlock.refresh()
@@ -115,9 +123,30 @@ object ApkCloner {
                 throw e
             }
             log.info("Unsigned · ${BuildRun.size(output.length())}")
-            return resource
         }
     }
+
+    private fun setLabel(manifest: AndroidManifestBlock, label: String): Int {
+        manifest.setApplicationLabel(label)
+        var changed = 0
+        for (tag in listOf("activity", "activity-alias")) {
+            for (el in manifest.listApplicationElementsByTag(tag)) {
+                val attr = el.searchAttributeByResourceId(ID_LABEL) ?: continue
+                if (isLauncher(el)) {
+                    attr.setValueAsString(label)
+                    changed++
+                }
+            }
+        }
+        return changed
+    }
+
+    private fun isLauncher(el: ResXmlElement): Boolean =
+        el.getElements("intent-filter").asSequence().any { filter ->
+            filter.getElements("category").asSequence().any {
+                it.searchAttributeByResourceId(ID_NAME)?.valueAsString == "android.intent.category.LAUNCHER"
+            }
+        }
 
     private fun replaceIcon(module: ApkModule, manifest: AndroidManifestBlock, icon: CloneIcon): String {
         if (!module.hasTableBlock()) throw IOException(tr(R.string.apk_clone_no_table))

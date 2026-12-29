@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,10 +49,12 @@ internal fun ChangeIconDialog(
     label: String,
     icon: Bitmap?,
     assessment: IconSwap.Assessment?,
-    onConfirm: (Uri) -> Unit,
+    onConfirm: (icon: Uri?, name: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var picture by remember { mutableStateOf<Uri?>(null) }
+    var name by remember { mutableStateOf(label) }
+    val newName = name.trim().takeIf { it.isNotEmpty() && it != label }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) picture = uri }
     AlertDialog(
         modifier = Modifier.glassDialog(),
@@ -79,13 +82,20 @@ internal fun ChangeIconDialog(
                         Text(stringResource(if (picture == null) R.string.iconswap_choose else R.string.apk_clone_change))
                     }
                 }
-                Chance(assessment)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.apk_clone_app_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("swap_name"),
+                )
+                Chance(assessment, iconPicked = picture != null)
             }
         },
         confirmButton = {
             TextButton(
-                enabled = picture != null && assessment != null && !assessment.blocked,
-                onClick = { picture?.let(onConfirm) },
+                enabled = (picture != null || newName != null) && assessment != null && !(assessment.blocked && picture != null),
+                onClick = { onConfirm(picture, newName) },
             ) { Text(stringResource(R.string.iconswap_install)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
@@ -98,7 +108,7 @@ private fun IconBox(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Chance(assessment: IconSwap.Assessment?) {
+private fun Chance(assessment: IconSwap.Assessment?, iconPicked: Boolean) {
     if (assessment == null) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.iconswap_checking), style = MaterialTheme.typography.bodyMedium)
@@ -106,12 +116,19 @@ private fun Chance(assessment: IconSwap.Assessment?) {
         }
         return
     }
+    if (assessment.blocked && iconPicked) {
+        Text(
+            stringResource(R.string.iconswap_f_no_table),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+        return
+    }
     val level = stringResource(
         when (assessment.level) {
             IconSwap.Level.LIKELY -> R.string.iconswap_level_likely
             IconSwap.Level.SHAKY -> R.string.iconswap_level_shaky
             IconSwap.Level.UNLIKELY -> R.string.iconswap_level_unlikely
-            IconSwap.Level.BLOCKED -> R.string.iconswap_level_blocked
         },
     )
     val color = when (assessment.level) {
@@ -121,7 +138,7 @@ private fun Chance(assessment: IconSwap.Assessment?) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            if (assessment.blocked) level else stringResource(R.string.iconswap_chance, assessment.percent, level),
+            stringResource(R.string.iconswap_chance, assessment.percent, level),
             style = MaterialTheme.typography.titleSmall,
             color = color,
         )

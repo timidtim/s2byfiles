@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="iconswap_menu">Change icon</string>
-    <string name="iconswap_title">Change icon</string>
-    <string name="iconswap_body">Replaces the icon of %1$s, keeps its package name and re-signs it with s2byFiles\'s key.</string>
+    <string name="iconswap_menu">Change icon or name</string>
+    <string name="iconswap_title">Change icon or name</string>
+    <string name="iconswap_body">Changes the icon or name of %1$s, keeps its package name and re-signs it with s2byFiles\'s key.</string>
     <string name="iconswap_choose">Choose</string>
     <string name="iconswap_install">Change &amp; install</string>
     <string name="iconswap_checking">Checking the app…</string>
@@ -11,9 +11,9 @@
     <string name="iconswap_level_likely">Likely</string>
     <string name="iconswap_level_shaky">Shaky</string>
     <string name="iconswap_level_unlikely">Unlikely</string>
-    <string name="iconswap_level_blocked">Can\'t be done</string>
-    <string name="iconswap_build_title">Changing the icon</string>
+    <string name="iconswap_build_title">Changing the app</string>
     <string name="iconswap_step_check">Check the result</string>
+    <string name="iconswap_step_name">Set the new name</string>
     <string name="iconswap_f_no_table">No resource table, so the icon can\'t be replaced</string>
     <string name="iconswap_f_packed">Packed with %1$s: it may refuse to start once re-signed</string>
     <string name="iconswap_f_split">Part of a split bundle: every part would need the same new signature</string>
@@ -28,4 +28,5 @@
     <string name="iconswap_check_signature">The new signature doesn\'t verify</string>
     <string name="iconswap_check_no_icon">The new APK has no icon</string>
     <string name="iconswap_check_same">The icon didn\'t change</string>
+    <string name="iconswap_check_name">The name didn\'t change</string>
 </resources>
