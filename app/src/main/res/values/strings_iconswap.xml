@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iconswap_menu">Change icon</string>
+    <string name="iconswap_title">Change icon</string>
+    <string name="iconswap_body">Replaces the icon of %1$s, keeps its package name and re-signs it with s2byFiles\'s key.</string>
+    <string name="iconswap_choose">Choose</string>
+    <string name="iconswap_install">Change &amp; install</string>
+    <string name="iconswap_checking">Checking the app…</string>
+    <string name="iconswap_chance">Chance it works: about %1$d%% · %2$s</string>
+    <string name="iconswap_nothing_found">Nothing risky found.</string>
+    <string name="iconswap_level_likely">Likely</string>
+    <string name="iconswap_level_shaky">Shaky</string>
+    <string name="iconswap_level_unlikely">Unlikely</string>
+    <string name="iconswap_level_blocked">Can\'t be done</string>
+    <string name="iconswap_build_title">Changing the icon</string>
+    <string name="iconswap_step_check">Check the result</string>
+    <string name="iconswap_f_no_table">No resource table, so the icon can\'t be replaced</string>
+    <string name="iconswap_f_packed">Packed with %1$s: it may refuse to start once re-signed</string>
+    <string name="iconswap_f_split">Part of a split bundle: every part would need the same new signature</string>
+    <string name="iconswap_f_other_key">The installed copy uses another signing key: Android refuses the update unless you uninstall it first, and its data is lost</string>
+    <string name="iconswap_f_integrity">Uses Play Integrity or SafetyNet, which fail after re-signing</string>
+    <string name="iconswap_f_licensing">Uses Google Play licensing and may report it is not licensed</string>
+    <string name="iconswap_f_signin">Google sign-in is tied to the original signature</string>
+    <string name="iconswap_f_selfcheck">Reads its own signing certificate, which some apps use to detect changes</string>
+    <string name="iconswap_f_maps">Google Maps keys are often locked to the original signature</string>
+    <string name="iconswap_check_unreadable">The new APK can\'t be read</string>
+    <string name="iconswap_check_mismatch">The package name or version changed</string>
+    <string name="iconswap_check_signature">The new signature doesn\'t verify</string>
+    <string name="iconswap_check_no_icon">The new APK has no icon</string>
+    <string name="iconswap_check_same">The icon didn\'t change</string>
+</resources>

@@ -90,6 +90,35 @@ object ApkCloner {
         }
     }
 
+    fun changeIcon(input: File, output: File, icon: CloneIcon, log: BuildListener = BuildListener.NONE): String {
+        require(input.isFile) { tr(R.string.apk_error_not_a_file, input.name) }
+        log.step(STEP_READ)
+        ApkModule.loadApkFile(input).use { module ->
+            if (!module.hasAndroidManifest()) throw IOException(tr(R.string.apk_clone_no_manifest))
+            val manifest = module.androidManifest
+            val pkg = manifest.packageName?.takeIf { it.isNotBlank() } ?: throw IOException(tr(R.string.apk_clone_no_package))
+            log.info("$pkg · ${BuildRun.size(input.length())}")
+
+            log.step(STEP_ICON)
+            val resource = replaceIcon(module, manifest, icon)
+            log.info("@$resource · legacy PNGs and an adaptive icon")
+
+            manifest.refreshFull()
+            if (module.hasTableBlock()) module.tableBlock.refresh()
+
+            log.step(STEP_WRITE)
+            output.parentFile?.mkdirs()
+            try {
+                module.writeApk(output)
+            } catch (e: Throwable) {
+                output.delete()
+                throw e
+            }
+            log.info("Unsigned · ${BuildRun.size(output.length())}")
+            return resource
+        }
+    }
+
     private fun replaceIcon(module: ApkModule, manifest: AndroidManifestBlock, icon: CloneIcon): String {
         if (!module.hasTableBlock()) throw IOException(tr(R.string.apk_clone_no_table))
         val pkg = module.tableBlock.pickOne() ?: throw IOException(tr(R.string.apk_clone_no_res_package))

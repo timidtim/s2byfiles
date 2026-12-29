@@ -116,6 +116,8 @@ fun ApkDialog(
     val s = state.takeIf { it.path == path } ?: ApkDialogState(path = path)
     val context = LocalContext.current
     var cloneDialog by remember { mutableStateOf(false) }
+    var iconDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(iconDialog) { if (iconDialog) vm.assessIconSwap() }
 
     LaunchedEffect(s.message) {
         s.message?.let { actions.onMessage(it); vm.consumeMessage() }
@@ -150,7 +152,7 @@ fun ApkDialog(
                     }
                 }
                 InstallProgress(s.install)
-                ButtonRow(s, policy, vm, actions, onClone = { cloneDialog = true }, onDismiss)
+                ButtonRow(s, policy, vm, actions, onClone = { cloneDialog = true }, onChangeIcon = { iconDialog = true }, onDismiss)
             }
         }
     }
@@ -166,6 +168,21 @@ fun ApkDialog(
                     vm.cloneAndInstall(policy, newPackage, newName, iconUri)
                 },
                 onDismiss = { cloneDialog = false },
+            )
+        }
+    }
+
+    if (iconDialog) {
+        s.manifest?.let { m ->
+            ChangeIconDialog(
+                label = m.label,
+                icon = s.icon,
+                assessment = s.swap,
+                onConfirm = { uri ->
+                    iconDialog = false
+                    vm.changeIconAndInstall(policy, uri)
+                },
+                onDismiss = { iconDialog = false },
             )
         }
     }
@@ -385,6 +402,7 @@ private fun ButtonRow(
     vm: ApkDialogViewModel,
     actions: ApkDialogActions,
     onClone: () -> Unit,
+    onChangeIcon: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -404,6 +422,7 @@ private fun ButtonRow(
                 val pkg = s.manifest?.packageName
                 if (s.manifest != null) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.apk_clone_coexist)) }, onClick = { menu = false; onClone() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.iconswap_menu)) }, onClick = { menu = false; onChangeIcon() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.common_sign_apk)) }, onClick = { menu = false; actions.onSign() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.apk_details)) }, onClick = { menu = false; actions.onDetails() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.apk_dex_tools)) }, onClick = { menu = false; actions.onDexTools() })

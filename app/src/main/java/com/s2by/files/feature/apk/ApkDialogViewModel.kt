@@ -15,6 +15,7 @@ import com.s2by.files.core.apk.ApkManifestReader
 import com.s2by.files.core.apk.ApkSignature
 import com.s2by.files.core.apk.ApkSignatureInspector
 import com.s2by.files.core.apk.ApkSigning
+import com.s2by.files.core.apk.IconSwap
 import com.s2by.files.feature.build.runBuild
 import com.s2by.files.core.apk.SigningKeys
 import com.s2by.files.core.apk.InstalledApp
@@ -58,6 +59,7 @@ data class ApkDialogState(
     val installed: InstalledApp? = null,
     val signature: ApkSignature? = null,
     val protection: List<String>? = null,
+    val swap: IconSwap.Assessment? = null,
     val install: InstallPhase = InstallPhase.Idle,
     val build: com.s2by.files.core.build.BuildRun? = null,
     val message: String? = null,
@@ -177,6 +179,68 @@ class ApkDialogViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun assessIconSwap() {
+        val s = _state.value
+        val manifest = s.manifest ?: return
+        val path = s.path
+        _state.update { it.copy(swap = null) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { IconSwap.assess(pm, getApplication<Application>().filesDir, File(path), manifest, s.protection) }.getOrNull()
+            }
+            _state.update { if (it.path == path) it.copy(swap = result) else it }
+        }
+    }
+
+    fun changeIconAndInstall(policy: InstallPolicy, iconUri: Uri) {
+        val s = _state.value
+        val manifest = s.manifest ?: return
+        if (busy) return
+        val originalIcon = s.icon
+        val plan = listOf(
+            ApkCloner.STEP_READ,
+            ApkCloner.STEP_ICON,
+            ApkCloner.STEP_WRITE,
+            ApkSigning.STEP_SIGN,
+            ApkSigning.STEP_VERIFY,
+            IconSwap.STEP_CHECK,
+        )
+        viewModelScope.launch {
+            _state.update { it.copy(install = InstallPhase.Cloning) }
+            val app = getApplication<Application>()
+            val result = runBuild(
+                tr(R.string.iconswap_build_title),
+                "${manifest.label} · ${manifest.packageName}",
+                plan,
+                publish = { run -> _state.update { it.copy(build = run) } },
+                summary = { out: File -> tr(R.string.apk_clone_wrote, out.name) },
+            ) { log ->
+                val unsigned = File(app.cacheDir, "clones").apply { mkdirs() }.let { File(it, "icon-${System.nanoTime()}.apk") }
+                val out = iconOutputFile(s)
+                try {
+                    val bytes = app.contentResolver.openInputStream(iconUri)?.use { it.readBytes() } ?: throw IOException(tr(R.string.apk_error_open_picture))
+                    val icon = CloneIconRenderer.render(CloneIconRenderer.decode(bytes))
+                    ApkCloner.changeIcon(File(s.path), unsigned, icon, log)
+                    ApkSigning.sign(unsigned, out, SigningKeys.default(app.filesDir), log = log)
+                    try {
+                        IconSwap.verify(pm, manifest, originalIcon, out, log)
+                    } catch (e: Throwable) {
+                        out.delete()
+                        throw e
+                    }
+                    out
+                } finally {
+                    unsigned.delete()
+                }
+            }
+            result.onSuccess { changed ->
+                runInstall(changed, manifest.packageName, policy, allowDowngrade = false)
+            }.onFailure {
+                _state.update { it.copy(install = InstallPhase.Idle) }
+            }
+        }
+    }
+
     fun closeBuild() = _state.update { it.copy(build = null) }
 
     private suspend fun runInstall(file: File, packageName: String, policy: InstallPolicy, allowDowngrade: Boolean) {
@@ -202,6 +266,14 @@ class ApkDialogViewModel(app: Application) : AndroidViewModel(app) {
         val dir = File(s.path).parentFile?.takeIf { it.canWrite() }
             ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
         return FsUtil.uniqueSibling(File(dir, "$base-clone.apk"), isDirectory = false)
+    }
+
+    private fun iconOutputFile(s: ApkDialogState): File {
+        val base = (s.manifest?.label?.takeIf { it.isNotBlank() } ?: s.fileName.removeSuffix(".apk"))
+            .replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001F]"), "_").trim().ifEmpty { s.manifest?.packageName ?: "app" }
+        val dir = File(s.path).parentFile?.takeIf { it.canWrite() }
+            ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        return FsUtil.uniqueSibling(File(dir, "$base-icon.apk"), isDirectory = false)
     }
 
     fun resetInstall() = _state.update { it.copy(install = InstallPhase.Idle) }
