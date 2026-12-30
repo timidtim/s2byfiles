@@ -1,0 +1,38 @@
+diff --git a/app/src/main/java/com/s2by/files/ui/home/HomeCard.kt b/app/src/main/java/com/s2by/files/ui/home/HomeCard.kt
+index 1a3d0e7..7593be0 100644
+--- a/app/src/main/java/com/s2by/files/ui/home/HomeCard.kt
++++ b/app/src/main/java/com/s2by/files/ui/home/HomeCard.kt
+@@ -64,2 +64,5 @@ private class Seg(val bytes: Long, val color: Color)
+ 
++/** The most the storage ring may measure, in pixels, so the card can't grow taller on a wide screen. 0 means no limit. */
++internal val LocalRingCap = androidx.compose.runtime.compositionLocalOf { 0 }
++
+ /** First home card: phone picture and details on the left, storage chart on the right. Set up in Settings, Home screen. */
+@@ -132,3 +135,5 @@ fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit)
+                     } else {
+-                        Box(Modifier.fillMaxWidth(0.9f).aspectRatio(1f), contentAlignment = Alignment.Center) {
++                        val capPx = LocalRingCap.current
++                        val ringCap = if (capPx > 0) Modifier.widthIn(max = with(androidx.compose.ui.platform.LocalDensity.current) { capPx.toDp() }) else Modifier
++                        Box(Modifier.fillMaxWidth(0.9f).then(ringCap).aspectRatio(1f), contentAlignment = Alignment.Center) {
+                             Canvas(Modifier.fillMaxSize()) {
+diff --git a/app/src/main/java/com/s2by/files/ui/home/HomeScreen.kt b/app/src/main/java/com/s2by/files/ui/home/HomeScreen.kt
+index 9cd0571..5543afe 100644
+--- a/app/src/main/java/com/s2by/files/ui/home/HomeScreen.kt
++++ b/app/src/main/java/com/s2by/files/ui/home/HomeScreen.kt
+@@ -200,4 +200,4 @@ fun HomeScreen(
+                     val fit = fitState.floatValue
+-                    val target = ((availablePx / outer.density) / needed).coerceIn(MIN_FIT, 1f)
+-                    if (target < fit - 0.01f || target > fit + 0.06f) {
++                    val target = ((availablePx / outer.density) / needed * 0.99f).coerceIn(MIN_FIT, 1f)
++                    if (target < fit - 0.002f || target > fit + 0.06f) {
+                         fitState.floatValue = target
+@@ -211,2 +211,3 @@ fun HomeScreen(
+                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(outer.density * fit, outer.fontScale),
++                LocalRingCap provides (RING_OF_HEIGHT * availablePx * fit).toInt(),
+             ) {
+@@ -322,2 +323,5 @@ private val BLOCK_MIN_HEIGHT = 128.dp
+ private const val MIN_FIT = 0.6f
++
++/** The storage ring is never taller than this share of the screen, so a wide screen can't stretch the card. */
++private const val RING_OF_HEIGHT = 0.19f
+ private var lastFit = 1f

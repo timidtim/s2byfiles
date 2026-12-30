@@ -59,6 +59,7 @@ import androidx.compose.runtime.Composable
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -183,19 +184,42 @@ fun HomeScreen(
     androidx.compose.runtime.CompositionLocalProvider(LocalCardEdit provides onCustomizeCard) {
     Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
         // The cards above the bottom block take the height they need; the block takes whatever is left, so the whole
-        // screen fits without scrolling. Only on a screen too small for that does the page scroll.
+        // screen fits without scrolling. When the cards plus the smallest bottom block are still taller than the
+        // screen (a shorter phone, a larger display size or font), everything is scaled down together until it fits.
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val leftShown = listOf("settings", "macro").filter { it !in hidden }
             val rightShown = listOf("trash", "cleanup").filter { it !in hidden }
-            val screenHeight = maxHeight
+            val outer = androidx.compose.ui.platform.LocalDensity.current
+            val availablePx = constraints.maxHeight
+            val layoutKey = listOf<Any?>(availablePx, hidden, HomeConfig.order, bookmarks.isEmpty())
+            val fitState = remember(layoutKey) { mutableFloatStateOf(if (layoutKey == lastFitKey) lastFit else 1f) }
+            val neededState = remember(layoutKey) { mutableFloatStateOf(0f) }
+            LaunchedEffect(layoutKey) {
+                androidx.compose.runtime.snapshotFlow { neededState.floatValue }.collect { needed ->
+                    if (needed <= 0f) return@collect
+                    val fit = fitState.floatValue
+                    val target = ((availablePx / outer.density) / needed).coerceIn(MIN_FIT, 1f)
+                    if (target < fit - 0.01f || target > fit + 0.06f) {
+                        fitState.floatValue = target
+                        lastFit = target
+                        lastFitKey = layoutKey
+                    }
+                }
+            }
+            val fit = fitState.floatValue
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(outer.density * fit, outer.fontScale),
+            ) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             ) {
                 FillBelow(
-                    available = screenHeight - (4 + 16).dp,
+                    availablePx = availablePx,
+                    reserved = (4 + 16).dp,
                     minBlock = BLOCK_MIN_HEIGHT,
                     gap = 12.dp,
                     hasBlock = leftShown.isNotEmpty() || rightShown.isNotEmpty(),
+                    onNeeded = { neededState.floatValue = it },
                     top = {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -288,12 +312,16 @@ fun HomeScreen(
                     },
                 )
             }
+            }
         }
     }
     }
 }
 
 private val BLOCK_MIN_HEIGHT = 128.dp
+private const val MIN_FIT = 0.6f
+private var lastFit = 1f
+private var lastFitKey: Any? = null
 
 /**
  * Lays out [top] at the height it needs, then [block] in whatever is left of [available] (never less than [minBlock]).
@@ -301,10 +329,12 @@ private val BLOCK_MIN_HEIGHT = 128.dp
  */
 @Composable
 private fun FillBelow(
-    available: androidx.compose.ui.unit.Dp,
+    availablePx: Int,
+    reserved: androidx.compose.ui.unit.Dp,
     minBlock: androidx.compose.ui.unit.Dp,
     gap: androidx.compose.ui.unit.Dp,
     hasBlock: Boolean,
+    onNeeded: (Float) -> Unit,
     top: @Composable () -> Unit,
     block: @Composable () -> Unit,
 ) {
@@ -318,11 +348,14 @@ private fun FillBelow(
         val topPlaceable = measurables[0].measure(
             androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity),
         )
+        val reservedPx = reserved.roundToPx()
         if (measurables.size < 2) {
+            onNeeded((topPlaceable.height + reservedPx) / density)
             layout(w, topPlaceable.height) { topPlaceable.placeRelative(0, 0) }
         } else {
             val gapPx = gap.roundToPx()
-            val blockHeight = maxOf(minBlock.roundToPx(), available.roundToPx() - topPlaceable.height - gapPx)
+            onNeeded((topPlaceable.height + gapPx + minBlock.roundToPx() + reservedPx) / density)
+            val blockHeight = maxOf(minBlock.roundToPx(), availablePx - reservedPx - topPlaceable.height - gapPx)
             val blockPlaceable = measurables[1].measure(androidx.compose.ui.unit.Constraints.fixed(w, blockHeight))
             layout(w, topPlaceable.height + gapPx + blockHeight) {
                 topPlaceable.placeRelative(0, 0)
