@@ -198,8 +198,8 @@ fun HomeScreen(
                 androidx.compose.runtime.snapshotFlow { neededState.floatValue }.collect { needed ->
                     if (needed <= 0f) return@collect
                     val fit = fitState.floatValue
-                    val target = ((availablePx / outer.density) / needed).coerceIn(MIN_FIT, 1f)
-                    if (target < fit - 0.01f || target > fit + 0.06f) {
+                    val target = ((availablePx / outer.density) / needed * 0.99f).coerceIn(MIN_FIT, 1f)
+                    if (target < fit - 0.002f || target > fit + 0.06f) {
                         fitState.floatValue = target
                         lastFit = target
                         lastFitKey = layoutKey
@@ -209,6 +209,7 @@ fun HomeScreen(
             val fit = fitState.floatValue
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(outer.density * fit, outer.fontScale),
+                LocalRingCap provides (RING_OF_HEIGHT * availablePx * fit).toInt(),
             ) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
@@ -320,6 +321,9 @@ fun HomeScreen(
 
 private val BLOCK_MIN_HEIGHT = 128.dp
 private const val MIN_FIT = 0.6f
+
+/** The storage ring is never taller than this share of the screen, so a wide screen can't stretch the card. */
+private const val RING_OF_HEIGHT = 0.19f
 private var lastFit = 1f
 private var lastFitKey: Any? = null
 

@@ -62,6 +62,9 @@ private object FillOnce { var played = false }
 
 private class Seg(val bytes: Long, val color: Color)
 
+/** The most the storage ring may measure, in pixels, so the card can't grow taller on a wide screen. 0 means no limit. */
+internal val LocalRingCap = androidx.compose.runtime.compositionLocalOf { 0 }
+
 /** First home card: phone picture and details on the left, storage chart on the right. Set up in Settings, Home screen. */
 @Composable
 fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit) {
@@ -130,7 +133,9 @@ fun DeviceCard(rootPath: String, onCategory: (Int) -> Unit, onClick: () -> Unit)
                         }
                         }
                     } else {
-                        Box(Modifier.fillMaxWidth(0.9f).aspectRatio(1f), contentAlignment = Alignment.Center) {
+                        val capPx = LocalRingCap.current
+                        val ringCap = if (capPx > 0) Modifier.widthIn(max = with(androidx.compose.ui.platform.LocalDensity.current) { capPx.toDp() }) else Modifier
+                        Box(Modifier.fillMaxWidth(0.9f).then(ringCap).aspectRatio(1f), contentAlignment = Alignment.Center) {
                             Canvas(Modifier.fillMaxSize()) {
                                 val stroke = 16.dp.toPx()
                                 val d = size.minDimension - stroke
